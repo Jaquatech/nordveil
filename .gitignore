@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+research/
+
+node_modules/
+dist/
+bin/
+data/
+*.exe
+*.log
