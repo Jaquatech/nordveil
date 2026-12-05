@@ -22,7 +22,7 @@ import (
 
 var slugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 
-// Server is the management API. Admin routes accept the admin token or an administrator's session.
+// Server is the management API. Each /api route names the roles that may call it; see apiRoutes.
 type Server struct {
 	db                        *pgxpool.Pool
 	ch                        *clickhouse.Client
@@ -33,33 +33,62 @@ type Server struct {
 	uiDir                     string // built UI served at /; see ui.go
 }
 
+// Role sets for apiRoutes. A route lists every role that may call it.
+var (
+	adminOnly    = []string{roleAdmin}
+	builderRoles = []string{roleAdmin, roleReporter}
+	everyRole    = []string{roleAdmin, roleReporter, roleViewer}
+)
+
+// apiRoute is one guarded route of the management API, with the roles that may call it.
+type apiRoute struct {
+	pattern string
+	roles   []string
+	handler http.HandlerFunc
+}
+
+// apiRoutes lists every guarded /api route. Auth routes are not here: they are open to signing in
+// (password change needs a session). A route with no roles is refused for everyone.
+func (s *Server) apiRoutes() []apiRoute {
+	return []apiRoute{
+		{"GET /api/apis", everyRole, s.listAPIs},
+		{"POST /api/apis", adminOnly, s.createAPI},
+		{"PUT /api/apis/{slug}", adminOnly, s.updateAPI},
+		{"DELETE /api/apis/{slug}", adminOnly, s.deleteAPI},
+		{"POST /api/apis/{slug}/release", adminOnly, s.releaseAPI},
+		{"GET /api/apis/{slug}/tokens", adminOnly, s.listTokens},
+		{"POST /api/apis/{slug}/tokens", adminOnly, s.createToken},
+		{"DELETE /api/apis/{slug}/tokens/{id}", adminOnly, s.revokeToken},
+		{"GET /api/apis/{slug}/records", adminOnly, s.listRecords},
+		{"POST /api/reports/query", builderRoles, s.runReport},
+		{"GET /api/reports", everyRole, s.listReports},
+		{"POST /api/reports", builderRoles, s.createReport},
+		{"PUT /api/reports/{id}", builderRoles, s.updateReport},
+		{"DELETE /api/reports/{id}", builderRoles, s.deleteReport},
+		{"POST /api/reports/{id}/run", everyRole, s.runSaved},
+		{"GET /api/dashboards", everyRole, s.listDashboards},
+		{"POST /api/dashboards", builderRoles, s.createDashboard},
+		{"GET /api/dashboards/{id}", everyRole, s.getDashboard},
+		{"PUT /api/dashboards/{id}", builderRoles, s.updateDashboard},
+		{"DELETE /api/dashboards/{id}", builderRoles, s.deleteDashboard},
+		{"GET /api/users", adminOnly, s.listUsers},
+		{"POST /api/users", adminOnly, s.createUser},
+		{"PUT /api/users/{id}", adminOnly, s.updateUser},
+		{"DELETE /api/users/{id}", adminOnly, s.deleteUser},
+	}
+}
+
 // Routes is the HTTP surface of core.
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
-	admin := s.requireAdmin
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/auth/me", s.me)
-	mux.HandleFunc("GET /api/apis", admin(s.listAPIs))
-	mux.HandleFunc("POST /api/apis", admin(s.createAPI))
-	mux.HandleFunc("PUT /api/apis/{slug}", admin(s.updateAPI))
-	mux.HandleFunc("DELETE /api/apis/{slug}", admin(s.deleteAPI))
-	mux.HandleFunc("POST /api/apis/{slug}/release", admin(s.releaseAPI))
-	mux.HandleFunc("GET /api/apis/{slug}/tokens", admin(s.listTokens))
-	mux.HandleFunc("POST /api/apis/{slug}/tokens", admin(s.createToken))
-	mux.HandleFunc("DELETE /api/apis/{slug}/tokens/{id}", admin(s.revokeToken))
-	mux.HandleFunc("GET /api/apis/{slug}/records", admin(s.listRecords))
-	mux.HandleFunc("POST /api/reports/query", admin(s.runReport))
-	mux.HandleFunc("GET /api/reports", admin(s.listReports))
-	mux.HandleFunc("POST /api/reports", admin(s.createReport))
-	mux.HandleFunc("PUT /api/reports/{id}", admin(s.updateReport))
-	mux.HandleFunc("DELETE /api/reports/{id}", admin(s.deleteReport))
-	mux.HandleFunc("GET /api/dashboards", admin(s.listDashboards))
-	mux.HandleFunc("POST /api/dashboards", admin(s.createDashboard))
-	mux.HandleFunc("GET /api/dashboards/{id}", admin(s.getDashboard))
-	mux.HandleFunc("PUT /api/dashboards/{id}", admin(s.updateDashboard))
-	mux.HandleFunc("DELETE /api/dashboards/{id}", admin(s.deleteDashboard))
+	mux.HandleFunc("POST /api/auth/password", s.changePassword)
+	for _, rt := range s.apiRoutes() {
+		mux.HandleFunc(rt.pattern, s.guard(rt.roles...)(rt.handler))
+	}
 	mux.HandleFunc("GET /internal/releases", web.RequireToken(s.internalToken, s.releases))
 	mux.HandleFunc("/", s.serveUI)
 	return mux

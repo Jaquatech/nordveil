@@ -121,3 +121,6 @@ pre.code{background:var(--ink);color:#e4edff;border-radius:12px;padding:1rem;ove
   .side-foot{margin:0 0 0 auto;border:0;padding:0}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.side-foot .pw-form{display:grid;gap:.5rem;width:100%}
+.side-foot .pw-form .actions{gap:.4rem}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

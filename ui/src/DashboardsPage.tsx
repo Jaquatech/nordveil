@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { api, errorText, type SavedDashboard } from "./api";
 import { ErrorText, go } from "./common";
 import { formatReceived } from "./format";
+import { canBuild, useSession } from "./session";
 
 // DashboardsPage lists the dashboards, with how many tiles each one has and when it was last changed.
+// Only roles that can build dashboards see the button to make one.
 export function DashboardsPage() {
+  const build = canBuild(useSession().role);
   const [dashboards, setDashboards] = useState<SavedDashboard[] | null>(null);
   const [error, setError] = useState("");
 
@@ -29,11 +32,13 @@ export function DashboardsPage() {
         <div>
           <h1>Dashboards</h1>
         </div>
-        <div className="actions">
-          <button className="btn" onClick={() => go("#/dashboards/new")}>
-            New dashboard
-          </button>
-        </div>
+        {build && (
+          <div className="actions">
+            <button className="btn" onClick={() => go("#/dashboards/new")}>
+              New dashboard
+            </button>
+          </div>
+        )}
       </header>
       <ErrorText message={error} />
       {dashboards === null && !error && <p className="hint">Loading…</p>}
@@ -47,9 +52,11 @@ export function DashboardsPage() {
               A dashboard shows saved reports as tiles and keeps them up to date. First <a href="#/reports">save a report</a>,
               then add it to a dashboard.
             </p>
-            <button className="btn" onClick={() => go("#/dashboards/new")}>
-              New dashboard
-            </button>
+            {build && (
+              <button className="btn" onClick={() => go("#/dashboards/new")}>
+                New dashboard
+              </button>
+            )}
           </div>
         </section>
       )}

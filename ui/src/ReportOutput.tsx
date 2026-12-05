@@ -1,10 +1,10 @@
-import type { Bucket, ChartKind, Field, MeasureOp, ReportResult } from "./api";
+import type { Api, Bucket, ChartKind, Field, MeasureOp, ReportDef, ReportResult } from "./api";
 import { chartItems, type ChartItem } from "./chartData";
 import { BarChart } from "./ChartBars";
 import { recordsText } from "./ChartParts";
 import { TimeChart } from "./ChartTime";
 import { formatKey, formatReceived, formatValue } from "./format";
-import { fieldLabel } from "./reportModel";
+import { fieldLabel, findField, isTimeField, RECEIVED, reportFields } from "./reportModel";
 
 // The parts of a report's result that the report maker and the dashboard tiles both show.
 
@@ -21,6 +21,21 @@ export interface PreviewView {
 // viewItems prepares the groups of a result for the chart and the table. Without a group there are none.
 export function viewItems(result: ReportResult, view: PreviewView): ChartItem[] {
   return view.group ? chartItems(result.rows, view.op, result.decimals, view.group, view.bucket) : [];
+}
+
+// savedView draws a saved report as it is saved: its name as the title, its own measure, group and chart.
+export function savedView(name: string, definition: ReportDef, apis: Api[]): PreviewView {
+  const fields = reportFields(apis.find((a) => a.slug === definition.api));
+  const groupBy = definition.groupBy;
+  const group = groupBy ? (findField(fields, groupBy.field) ?? null) : null;
+  return {
+    title: name,
+    op: definition.measure.op,
+    group,
+    bucket: group && isTimeField(group) ? (groupBy?.bucket ?? null) : null,
+    chart: definition.chart,
+    fields: fields.filter((f) => f.name !== RECEIVED),
+  };
 }
 
 // Headline is the big total with its record count.

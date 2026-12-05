@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -24,7 +23,7 @@ const (
 	testInternalToken = "internal-token-for-tests"
 )
 
-// memAuth is an in-memory AuthStore for tests.
+// memAuth is an in-memory AuthStore for tests. It follows the Postgres store's rules, including the last administrator.
 type memAuth struct {
 	mu       sync.Mutex
 	nextID   int64
@@ -47,15 +46,98 @@ func (m *memAuth) UserCount(context.Context) (int, error) {
 	return len(m.users), nil
 }
 
-func (m *memAuth) CreateUser(_ context.Context, username, passwordHash string) error {
+func (m *memAuth) CreateUser(_ context.Context, username, passwordHash, role string) (UserInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.users[username]; ok {
-		return errors.New("duplicate user")
+		return UserInfo{}, errUsernameTaken
 	}
 	m.nextID++
-	m.users[username] = User{ID: m.nextID, Username: username, PasswordHash: passwordHash}
-	return nil
+	u := User{ID: m.nextID, Username: username, PasswordHash: passwordHash, Role: role}
+	m.users[username] = u
+	return info(u), nil
+}
+
+func info(u User) UserInfo {
+	return UserInfo{ID: u.ID, Username: u.Username, Role: u.Role}
+}
+
+func (m *memAuth) ListUsers(context.Context) ([]UserInfo, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []UserInfo
+	for _, u := range m.users {
+		out = append(out, info(u))
+	}
+	return out, nil
+}
+
+// byID finds a user by id. Caller holds mu.
+func (m *memAuth) byID(id int64) (User, bool) {
+	for _, u := range m.users {
+		if u.ID == id {
+			return u, true
+		}
+	}
+	return User{}, false
+}
+
+// otherAdmins counts the administrators other than id. Caller holds mu.
+func (m *memAuth) otherAdmins(id int64) int {
+	n := 0
+	for _, u := range m.users {
+		if u.Role == roleAdmin && u.ID != id {
+			n++
+		}
+	}
+	return n
+}
+
+// dropSessions removes the sessions of a user, except keep. Caller holds mu.
+func (m *memAuth) dropSessions(userID int64, keep string) {
+	for h, s := range m.sessions {
+		if s.userID == userID && h != keep {
+			delete(m.sessions, h)
+		}
+	}
+}
+
+func (m *memAuth) UpdateUser(_ context.Context, id int64, c userChange) (UserInfo, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.byID(id)
+	if !ok {
+		return UserInfo{}, false, nil
+	}
+	if c.role != "" && c.role != roleAdmin && u.Role == roleAdmin && m.otherAdmins(id) == 0 {
+		return UserInfo{}, false, errLastAdmin
+	}
+	if c.role != "" {
+		u.Role = c.role
+	}
+	if c.passwordHash != "" {
+		u.PasswordHash = c.passwordHash
+	}
+	m.users[u.Username] = u
+	if c.role != "" || c.passwordHash != "" {
+		m.dropSessions(id, c.keepSession)
+	}
+	return info(u), true, nil
+}
+
+func (m *memAuth) DeleteUser(_ context.Context, id int64) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u, ok := m.byID(id)
+	if !ok {
+		return false, nil
+	}
+	if u.Role == roleAdmin && m.otherAdmins(id) == 0 {
+		return false, errLastAdmin
+	}
+	delete(m.users, u.Username)
+	m.dropSessions(id, "")
+	return true, nil
 }
 
 func (m *memAuth) UserByName(_ context.Context, username string) (User, bool, error) {
@@ -79,12 +161,11 @@ func (m *memAuth) SessionByHash(_ context.Context, tokenHash string) (Session, b
 	if !ok {
 		return Session{}, false, nil
 	}
-	for name, u := range m.users {
-		if u.ID == s.userID {
-			return Session{Username: name, ExpiresAt: s.expiresAt}, true, nil
-		}
+	u, ok := m.byID(s.userID)
+	if !ok {
+		return Session{}, false, nil
 	}
-	return Session{}, false, nil
+	return Session{UserID: u.ID, Username: u.Username, Role: u.Role, ExpiresAt: s.expiresAt}, true, nil
 }
 
 func (m *memAuth) DeleteSession(_ context.Context, tokenHash string) error {
@@ -98,6 +179,16 @@ func (m *memAuth) sessionCount() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.sessions)
+}
+
+// setRole changes a user's role directly in the store, as an admin elsewhere would. Tests use it to simulate a change.
+func (m *memAuth) setRole(t *testing.T, username, role string) {
+	t.Helper()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	u := m.users[username]
+	u.Role = role
+	m.users[username] = u
 }
 
 // newTestServer returns a core with one admin user created by the real bootstrap code.
@@ -155,7 +246,7 @@ func TestLoginSetsHardenedSessionCookie(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("got %d: %s", rec.Code, rec.Body)
 	}
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"username":"admin"}` {
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"username":"admin","role":"admin"}` {
 		t.Fatalf("body %s", got)
 	}
 	c := sessionCookie(t, rec)
@@ -231,7 +322,7 @@ func TestLoginRequiresNordveilHeader(t *testing.T) {
 func TestSessionCookieOpensAdminRoutes(t *testing.T) {
 	s, _ := newTestServer(t)
 	c := signIn(t, s)
-	h := s.requireAdmin(adminStub)
+	h := s.guard(roleAdmin)(adminStub)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/apis", nil)
 	req.AddCookie(c)
@@ -245,7 +336,7 @@ func TestSessionCookieOpensAdminRoutes(t *testing.T) {
 
 func TestBearerAdminTokenWorksWithoutNordveilHeader(t *testing.T) {
 	s, _ := newTestServer(t)
-	h := s.requireAdmin(adminStub)
+	h := s.guard(roleAdmin)(adminStub)
 	req := httptest.NewRequest(http.MethodPost, "/api/apis", nil)
 	req.Header.Set("Authorization", "Bearer "+testAdminToken)
 	if rec := serve(h, req); rec.Code != http.StatusOK {
@@ -262,7 +353,7 @@ func TestCookieWriteNeedsNordveilHeader(t *testing.T) {
 	s, _ := newTestServer(t)
 	c := signIn(t, s)
 	called := false
-	h := s.requireAdmin(func(w http.ResponseWriter, r *http.Request) {
+	h := s.guard(roleAdmin)(func(w http.ResponseWriter, r *http.Request) {
 		called = true
 		web.JSON(w, http.StatusCreated, map[string]string{"ok": "yes"})
 	})
@@ -324,7 +415,7 @@ func TestLogoutEndsSession(t *testing.T) {
 	}
 	admin := httptest.NewRequest(http.MethodGet, "/api/apis", nil)
 	admin.AddCookie(c)
-	if rec := serve(s.requireAdmin(adminStub), admin); rec.Code != http.StatusUnauthorized {
+	if rec := serve(s.guard(roleAdmin)(adminStub), admin); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("old cookie on admin route after logout: got %d, want 401", rec.Code)
 	}
 }
@@ -361,7 +452,7 @@ func TestMeReturnsSignedInUser(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
 	req.AddCookie(signIn(t, s))
 	rec := serve(h, req)
-	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"username":"admin"}` {
+	if rec.Code != http.StatusOK || strings.TrimSpace(rec.Body.String()) != `{"username":"admin","role":"admin"}` {
 		t.Fatalf("me: got %d %s", rec.Code, rec.Body)
 	}
 }

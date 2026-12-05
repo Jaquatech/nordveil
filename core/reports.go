@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strconv"
@@ -202,6 +203,9 @@ func (s *Server) execute(ctx context.Context, p *reportPlan) (reportResult, erro
 		}
 	}
 
+	if p.sample == "" { // a plan without a sample query, for viewers
+		return res, nil
+	}
 	out, err = s.ch.Do(ctx, p.sample, paramsFor(p.sample, p.params), nil)
 	if err != nil {
 		return res, err
@@ -263,6 +267,74 @@ func (s *Server) runReport(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		reportFailure(w, "plan report", err)
 		return
+	}
+	res, err := s.execute(r.Context(), plan)
+	if err != nil {
+		fail(w, "run report", err)
+		return
+	}
+	web.JSON(w, http.StatusOK, res)
+}
+
+// runBody is what a saved report run may change: tz and range, which replace the saved ones. Other fields are ignored.
+type runBody struct {
+	TZ    *string         `json:"tz"`
+	Range json.RawMessage `json:"range"` // absent keeps the saved range; null removes it
+}
+
+// applyRun returns the saved definition with the run body's tz and range. An empty body changes nothing.
+func applyRun(def reportDef, body io.Reader) (reportDef, error) {
+	var in runBody
+	if err := json.NewDecoder(body).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
+		return def, err
+	}
+	if in.TZ != nil {
+		def.TZ = *in.TZ
+	}
+	if in.Range != nil {
+		var rg *rangeDef
+		if err := json.Unmarshal(in.Range, &rg); err != nil {
+			return def, err
+		}
+		def.Range = rg
+	}
+	return def, nil
+}
+
+// runSaved answers POST /api/reports/{id}/run. It runs the saved definition; viewers get no sample records.
+func (s *Server) runSaved(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r.PathValue("id"))
+	if !ok {
+		web.Error(w, http.StatusNotFound, "no such report")
+		return
+	}
+	var saved []byte
+	err := s.db.QueryRow(r.Context(), `SELECT definition FROM reports WHERE id = $1`, id).Scan(&saved)
+	if errors.Is(err, pgx.ErrNoRows) {
+		web.Error(w, http.StatusNotFound, "no such report")
+		return
+	}
+	if err != nil {
+		fail(w, "find report", err)
+		return
+	}
+	var def reportDef
+	if err := json.Unmarshal(saved, &def); err != nil {
+		fail(w, "read saved report", err)
+		return
+	}
+	def, err = applyRun(def, http.MaxBytesReader(w, r.Body, 1<<16))
+	if err != nil {
+		web.Error(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	plan, err := s.planReport(r.Context(), def)
+	if err != nil {
+		reportFailure(w, "plan report", err)
+		return
+	}
+	if identityOf(r).Role == roleViewer {
+		plan.sample = ""
 	}
 	res, err := s.execute(r.Context(), plan)
 	if err != nil {

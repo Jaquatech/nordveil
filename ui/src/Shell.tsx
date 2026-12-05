@@ -1,17 +1,21 @@
 import { useState, type ReactNode } from "react";
-import { api, errorText } from "./api";
+import { api, errorText, type Account } from "./api";
+import { ChangePassword } from "./ChangePassword";
 import { ErrorText } from "./common";
+import { isAdmin } from "./session";
 
-// Shell is the signed-in frame: sidebar with the navigation and the account, and the page.
+export type Section = "dashboards" | "reports" | "apis" | "users";
+
+// Shell is the signed-in frame: sidebar with the navigation for the role and the account, and the page.
 // section is the current part of the navigation.
 export function Shell({
-  username,
+  account,
   section,
   onSignedOut,
   children,
 }: {
-  username: string;
-  section: "dashboards" | "apis" | "reports";
+  account: Account;
+  section: Section;
   onSignedOut: () => void;
   children: ReactNode;
 }) {
@@ -30,26 +34,41 @@ export function Shell({
     }
   }
 
+  // Admins see everything; reporters and viewers see dashboards and reports only.
+  const items: { section: Section; href: string; label: string }[] = [
+    { section: "dashboards", href: "#/dashboards", label: "Dashboards" },
+    { section: "reports", href: "#/reports", label: "Reports" },
+    ...(isAdmin(account.role)
+      ? [
+          { section: "apis" as const, href: "#/apis", label: "APIs" },
+          { section: "users" as const, href: "#/users", label: "Users" },
+        ]
+      : []),
+  ];
+
   return (
     <div className="shell">
       <aside className="side">
-        <a className="brand" href="#/apis">
+        <a className="brand" href="#/dashboards">
           <img src="/favicon.svg" alt="" />
           Nordveil
         </a>
         <nav className="nav">
-          <a href="#/dashboards" className={section === "dashboards" ? "on" : undefined} aria-current={section === "dashboards" ? "page" : undefined}>
-            Dashboards
-          </a>
-          <a href="#/apis" className={section === "apis" ? "on" : undefined} aria-current={section === "apis" ? "page" : undefined}>
-            APIs
-          </a>
-          <a href="#/reports" className={section === "reports" ? "on" : undefined} aria-current={section === "reports" ? "page" : undefined}>
-            Reports
-          </a>
+          {items.map((item) => (
+            <a
+              key={item.section}
+              href={item.href}
+              className={section === item.section ? "on" : undefined}
+              aria-current={section === item.section ? "page" : undefined}
+            >
+              {item.label}
+            </a>
+          ))}
         </nav>
         <div className="side-foot">
-          <span>{username}</span>
+          <span>{account.username}</span>
+          <span className="hint">{ROLE_NAME[account.role]}</span>
+          <ChangePassword />
           <button className="btn quiet small" onClick={signOut} disabled={busy}>
             Sign out
           </button>
@@ -60,3 +79,5 @@ export function Shell({
     </div>
   );
 }
+
+const ROLE_NAME: Record<Account["role"], string> = { admin: "Admin", reporter: "Reporter", viewer: "Viewer" };

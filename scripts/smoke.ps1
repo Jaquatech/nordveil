@@ -1,6 +1,6 @@
 # End-to-end check of the running stack: create an API, release it, send records, read them back,
-# run reports and save one, then edit it, revoke its token and delete it, so nothing is left behind.
-# Prints no passwords or tokens.
+# run reports and save one, check the roles (a reporter and a viewer), then edit the API, revoke its token and
+# delete it, so nothing is left behind. Prints no passwords or tokens.
 $ErrorActionPreference = 'Stop'
 $core = 'http://127.0.0.1:6100'
 $agent = 'http://127.0.0.1:6101'
@@ -43,9 +43,9 @@ else { 'FAIL  decimal value not stored as sent'; $failed++ }
 
 # Reports over the same three records: A-1 (amount 186.705, customerEmail tagged), A-2 (amount 10),
 # A-3 (amount 20, office Oulu). Only status codes and numbers are printed.
-function Call($method, $uri, $body) {
+function Call($method, $uri, $body, $headers = $admin) {
   try {
-    $r = Invoke-WebRequest -UseBasicParsing -Method $method -Uri $uri -Headers $admin -Body $body -ContentType 'application/json'
+    $r = Invoke-WebRequest -UseBasicParsing -Method $method -Uri $uri -Headers $headers -Body $body -ContentType 'application/json'
     return @{ Code = [int]$r.StatusCode; Data = ($r.Content | ConvertFrom-Json) }
   } catch {
     if (-not $_.Exception.Response) { throw }
@@ -91,6 +91,69 @@ if ($saved.Code -eq 201) {
     Expect 'delete dashboard' 204 "$core/api/dashboards/$($made.Data.id)" $admin '' 'Delete'
   }
   Expect 'delete report' 204 "$core/api/reports/$($saved.Data.id)" $admin '' 'Delete'
+}
+
+# Roles: a reporter and a viewer, made with the admin token and signed in with a web session. The session cookie
+# is sent back as a header. Passwords are random and never printed. Both users are deleted at the end, even when a
+# check failed. A sign-in that is refused counts as a failed check.
+$stamp = Get-Date -Format 'MMddHHmmss'
+$roleUsers = @{ reporter = "smoke-reporter-$stamp"; viewer = "smoke-viewer-$stamp" }
+$passwords = @{}
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+function New-Password {
+  $alphabet = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+  $bytes = New-Object byte[] 24
+  $rng.GetBytes($bytes)
+  -join ($bytes | ForEach-Object { $alphabet[$_ % $alphabet.Length] })
+}
+# Sign-In returns the headers of a web session, or $null when the sign-in is refused.
+function Sign-In($username, $password) {
+  $body = '{"username":"' + $username + '","password":"' + $password + '"}'
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing -Method Post -Uri "$core/api/auth/login" -Headers @{ 'X-Nordveil' = '1' } -Body $body -ContentType 'application/json'
+  } catch { return $null }
+  $cookie = [regex]::Match([string]$r.Headers['Set-Cookie'], 'nv_session=[^;]+').Value
+  if (-not $cookie) { return $null }
+  @{ Cookie = $cookie; 'X-Nordveil' = '1' }
+}
+
+$roleReportId = $null
+try {
+  foreach ($role in 'reporter', 'viewer') {
+    $passwords[$role] = New-Password
+    $body = '{"username":"' + $roleUsers[$role] + '","password":"' + $passwords[$role] + '","role":"' + $role + '"}'
+    Expect "create $role user" 201 "$core/api/users" $admin $body
+  }
+  $rep = Sign-In $roleUsers.reporter $passwords.reporter
+  $view = Sign-In $roleUsers.viewer $passwords.viewer
+  Check 'reporter signs in' ($null -ne $rep) 'sign-in refused'
+  Check 'viewer signs in' ($null -ne $view) 'sign-in refused'
+
+  $users = Call 'Get' "$core/api/users" $null $rep
+  Check 'reporter cannot list users (403)' ($users.Code -eq 403) "status $($users.Code)"
+  $token = Call 'Post' "$core/api/apis/$slug/tokens" '{"label":"role check"}' $rep
+  Check 'reporter cannot create a client token (403)' ($token.Code -eq 403) "status $($token.Code)"
+
+  $def = '{"api":"' + $slug + '","measure":{"op":"count"},"groupBy":null,"filters":[],"range":null,"chart":"number"}'
+  $adHoc = Call 'Post' "$core/api/reports/query" $def $rep
+  Check 'reporter runs an ad hoc query (200)' ($adHoc.Code -eq 200) "status $($adHoc.Code)"
+  $viewAdHoc = Call 'Post' "$core/api/reports/query" $def $view
+  Check 'viewer cannot run an ad hoc query (403)' ($viewAdHoc.Code -eq 403) "status $($viewAdHoc.Code)"
+
+  $made = Call 'Post' "$core/api/reports" ('{"name":"role smoke report","definition":' + $def + '}') $admin
+  if ($made.Code -eq 201) { $roleReportId = $made.Data.id }
+  Check 'admin saves a report for the roles check' ($made.Code -eq 201) "status $($made.Code)"
+  $run = Call 'Post' "$core/api/reports/$roleReportId/run" '{}' $view
+  Check 'viewer runs the saved report (200, empty sample)' ($run.Code -eq 200 -and @($run.Data.sample).Count -eq 0) "status $($run.Code)"
+  $dash = Call 'Post' "$core/api/dashboards" '{"name":"role smoke dashboard","definition":{"refreshSeconds":0,"tiles":[]}}' $view
+  Check 'viewer cannot create a dashboard (403)' ($dash.Code -eq 403) "status $($dash.Code)"
+} finally {
+  if ($roleReportId) { Expect 'delete role report' 204 "$core/api/reports/$roleReportId" $admin '' 'Delete' }
+  foreach ($role in 'reporter', 'viewer') {
+    $found = @((Invoke-RestMethod -Uri "$core/api/users" -Headers $admin).users | Where-Object { $_.username -eq $roleUsers[$role] })
+    if ($found.Count -eq 1) { Expect "delete $role user" 204 "$core/api/users/$($found[0].id)" $admin '' 'Delete' }
+    else { Check "delete $role user" $false "found $($found.Count)" }
+  }
 }
 
 $edit = '{"name":"Sales smoke test","fields":[' +
