@@ -24,18 +24,24 @@ import (
 
 var slugPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}$`)
 
-// Server is the management API. Until user roles exist, one admin token protects it.
+// Server is the management API. Admin routes accept the admin token or an administrator's session.
 type Server struct {
 	db                        *pgxpool.Pool
 	ch                        *clickhouse.Client
+	auth                      AuthStore
 	adminToken, internalToken string
+	cookieSecure              bool
+	limiter                   loginLimiter
 }
 
 // Routes is the HTTP surface of core.
 func (s *Server) Routes() http.Handler {
 	mux := http.NewServeMux()
-	admin := func(h http.HandlerFunc) http.HandlerFunc { return web.RequireToken(s.adminToken, h) }
+	admin := s.requireAdmin
 	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("POST /api/auth/login", s.login)
+	mux.HandleFunc("POST /api/auth/logout", s.logout)
+	mux.HandleFunc("GET /api/auth/me", s.me)
 	mux.HandleFunc("GET /api/apis", admin(s.listAPIs))
 	mux.HandleFunc("POST /api/apis", admin(s.createAPI))
 	mux.HandleFunc("POST /api/apis/{slug}/release", admin(s.releaseAPI))

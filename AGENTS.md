@@ -6,7 +6,7 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 | Path | What |
 |---|---|
 | `agent/` | Ingest gateway. `gateway.go`: `POST /v1/ingest/{slug}`, `GET /healthz` (`{"status":"ok","apis":N}`); `main.go`: release polling, storage |
-| `core/` | Management API (`server.go`). `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
+| `core/` | Management API (`server.go`). `auth.go`: sign-in, sessions, admin guard, first admin; `auth_postgres.go`: user and session storage. `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
 | `internal/schema` | Field types, schema checks, record validation |
 | `internal/tags` | Anonymization placeholder detection (`<EMAIL_1>`) |
 | `internal/release` | What core publishes to the agent; token hashing |
@@ -22,7 +22,8 @@ UI (React + TypeScript) is not started.
 - A batch is stored whole or not at all. Limits: 10 MB, 10000 records.
 - Client tokens: `Authorization: Bearer nv_...` or `X-Api-Token`. Only SHA-256 hashes are stored.
 - The agent reads releases from core every 5 s and keeps the last known set if core is down.
-- Admin endpoints use one `ADMIN_TOKEN` until user roles exist.
+- Admin endpoints (`/api/apis`) accept the `ADMIN_TOKEN` bearer or a session cookie `nv_session` from `POST /api/auth/login` (12 h, only its SHA-256 hash stored). Cookie requests other than GET/HEAD, and login and logout, need `X-Nordveil: 1` (else 403). No CORS headers. `/internal/releases` takes only `INTERNAL_TOKEN`. There are no user roles yet.
+- Core creates the first user from `ADMIN_USER` and `ADMIN_PASSWORD` (password ≥ 12 characters) only while `users` is empty. `COOKIE_SECURE=true` sets the Secure cookie flag.
 - Fields with placeholders are listed per record in `tagged_fields`; reporting must leave them out.
 
 ## Rules
