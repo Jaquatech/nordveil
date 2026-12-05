@@ -4,3 +4,6 @@
 !agent
 !core
 !internal
+!ui
+ui/node_modules
+ui/dist

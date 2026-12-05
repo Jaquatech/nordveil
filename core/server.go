@@ -32,6 +32,7 @@ type Server struct {
 	adminToken, internalToken string
 	cookieSecure              bool
 	limiter                   loginLimiter
+	uiDir                     string // built UI served at /; see ui.go
 }
 
 // Routes is the HTTP surface of core.
@@ -48,6 +49,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/apis/{slug}/tokens", admin(s.createToken))
 	mux.HandleFunc("GET /api/apis/{slug}/records", admin(s.listRecords))
 	mux.HandleFunc("GET /internal/releases", web.RequireToken(s.internalToken, s.releases))
+	mux.HandleFunc("/", s.serveUI)
 	return mux
 }
 

@@ -1,0 +1,96 @@
+// Client for core's JSON API. Same origin: the session cookie is set and sent by the browser, never read here.
+// Nothing is kept in storage. Passwords and tokens exist only in component state.
+
+export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime";
+
+export interface Field {
+  name: string;
+  type: FieldType;
+  required: boolean;
+  reportable: boolean;
+}
+
+export interface Api {
+  slug: string;
+  name: string;
+  fields: Field[];
+  schemaVersion: number;
+}
+
+export interface StoredRecord {
+  id: string;
+  receivedAt: string;
+  schemaVersion: number;
+  taggedFields: string[] | null;
+  data: Record<string, unknown>;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+let onUnauthorized: (() => void) | null = null;
+
+// setUnauthorizedHandler sets what happens when a call other than sign-in gets 401.
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  onUnauthorized = handler;
+}
+
+// errorText is the message to show for a failed call.
+export function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : "Something went wrong.";
+}
+
+async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const headers: Record<string, string> = { "X-Nordveil": "1" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: "same-origin",
+    signal,
+  });
+  if (res.status === 204) return undefined as T;
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    if (res.status === 401 && path !== "/api/auth/login") onUnauthorized?.();
+    const message =
+      data !== null && typeof data === "object" && "error" in data && typeof data.error === "string"
+        ? data.error
+        : `Request failed (${res.status}).`;
+    throw new ApiError(message, res.status);
+  }
+  return data as T;
+}
+
+const enc = encodeURIComponent;
+
+export const api = {
+  me: () => request<{ username: string }>("GET", "/api/auth/me"),
+  login: (username: string, password: string) =>
+    request<{ username: string }>("POST", "/api/auth/login", { username, password }),
+  logout: () => request<void>("POST", "/api/auth/logout"),
+  async listApis(): Promise<Api[]> {
+    return (await request<{ apis: Api[] }>("GET", "/api/apis")).apis;
+  },
+  createApi: (input: { slug: string; name: string; fields: Field[] }) => request<Api>("POST", "/api/apis", input),
+  release: (slug: string) => request<{ schemaVersion: number }>("POST", `/api/apis/${enc(slug)}/release`),
+  createToken: (slug: string, label: string) =>
+    request<{ token: string }>("POST", `/api/apis/${enc(slug)}/tokens`, { label }),
+  async records(slug: string, limit: number, signal?: AbortSignal): Promise<StoredRecord[]> {
+    const res = await request<{ records: StoredRecord[] }>(
+      "GET",
+      `/api/apis/${enc(slug)}/records?limit=${limit}`,
+      undefined,
+      signal,
+    );
+    return res.records;
+  },
+};

@@ -57,6 +57,7 @@ input:not([type=checkbox]),select{font:inherit;color:var(--ink);background:#fff;
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.92rem}
 th,td{text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--line);white-space:nowrap}
+td.wrap{white-space:normal;overflow-wrap:anywhere;min-width:12rem}
 th{background:var(--frost);font-size:.85rem}
 tbody tr:hover{background:#f9fbff}
 .badge{display:inline-block;border-radius:99px;padding:.1rem .65rem;font-size:.8rem;font-weight:650;background:var(--ice);color:var(--blue)}
