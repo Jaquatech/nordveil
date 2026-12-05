@@ -64,8 +64,8 @@ func validateUpdate(slug string, in apiInfo) error {
 	return checkDefinition(in.Name, in.Fields)
 }
 
-// parseTokenID accepts a positive decimal number only.
-func parseTokenID(text string) (int64, bool) {
+// parseID accepts a positive decimal number only. It reads token and report ids.
+func parseID(text string) (int64, bool) {
 	id, err := strconv.ParseInt(text, 10, 64)
 	return id, err == nil && id > 0
 }
@@ -248,7 +248,7 @@ func (s *Server) listTokens(w http.ResponseWriter, r *http.Request) {
 
 // revokeToken deletes one client token of the API. A token of another API counts as unknown.
 func (s *Server) revokeToken(w http.ResponseWriter, r *http.Request) {
-	id, ok := parseTokenID(r.PathValue("id"))
+	id, ok := parseID(r.PathValue("id"))
 	if !ok {
 		web.Error(w, http.StatusNotFound, "no such token")
 		return
