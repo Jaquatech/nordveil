@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -44,4 +45,42 @@ func TestIngest(t *testing.T) {
 			t.Errorf("tagged field not marked: %s", stored)
 		}
 	}
+}
+
+func TestHealthCountsReleasedAPIs(t *testing.T) {
+	health := func(g *Gateway) map[string]any {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/healthz", nil)
+		res := httptest.NewRecorder()
+		g.Routes().ServeHTTP(res, req)
+		if res.Code != http.StatusOK {
+			t.Fatalf("healthz status %d", res.Code)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+			t.Fatalf("healthz body %s: %v", res.Body, err)
+		}
+		return body
+	}
+	check := func(name string, body map[string]any, want float64) {
+		t.Helper()
+		if body["status"] != "ok" {
+			t.Errorf("%s: status %v", name, body["status"])
+		}
+		if got, ok := body["apis"].(float64); !ok || got != want {
+			t.Errorf("%s: apis %v (%T), want %v", name, body["apis"], body["apis"], want)
+		}
+		if len(body) != 2 {
+			t.Errorf("%s: unexpected fields in %v", name, body)
+		}
+	}
+
+	g := NewGateway(func(context.Context, []byte) error { return nil })
+	check("nothing loaded", health(g), 0)
+
+	g.Load([]release.API{{Slug: "sales"}, {Slug: "orders"}})
+	check("two loaded", health(g), 2)
+
+	g.Load(nil)
+	check("after Load(nil)", health(g), 0)
 }
