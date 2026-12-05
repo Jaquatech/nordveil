@@ -55,6 +55,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/reports", admin(s.createReport))
 	mux.HandleFunc("PUT /api/reports/{id}", admin(s.updateReport))
 	mux.HandleFunc("DELETE /api/reports/{id}", admin(s.deleteReport))
+	mux.HandleFunc("GET /api/dashboards", admin(s.listDashboards))
+	mux.HandleFunc("POST /api/dashboards", admin(s.createDashboard))
+	mux.HandleFunc("GET /api/dashboards/{id}", admin(s.getDashboard))
+	mux.HandleFunc("PUT /api/dashboards/{id}", admin(s.updateDashboard))
+	mux.HandleFunc("DELETE /api/dashboards/{id}", admin(s.deleteDashboard))
 	mux.HandleFunc("GET /internal/releases", web.RequireToken(s.internalToken, s.releases))
 	mux.HandleFunc("/", s.serveUI)
 	return mux

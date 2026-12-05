@@ -39,6 +39,13 @@ export function sanitizeSlug(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9-]/g, "");
 }
 
+const clock = { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" } as const;
+
+// formatClock shows the time of day as HH:MM:SS in local time.
+export function formatClock(date: Date): string {
+  return date.toLocaleTimeString([], clock);
+}
+
 // formatReceived shows a stored time in local time. ClickHouse sends UTC as "2026-12-05 10:00:00.000".
 export function formatReceived(receivedAt: string): string {
   const iso = receivedAt.includes("T") ? receivedAt : `${receivedAt.replace(" ", "T")}Z`;

@@ -11,7 +11,7 @@ export function Shell({
   children,
 }: {
   username: string;
-  section: "apis" | "reports";
+  section: "dashboards" | "apis" | "reports";
   onSignedOut: () => void;
   children: ReactNode;
 }) {
@@ -38,6 +38,9 @@ export function Shell({
           Nordveil
         </a>
         <nav className="nav">
+          <a href="#/dashboards" className={section === "dashboards" ? "on" : undefined} aria-current={section === "dashboards" ? "page" : undefined}>
+            Dashboards
+          </a>
           <a href="#/apis" className={section === "apis" ? "on" : undefined} aria-current={section === "apis" ? "page" : undefined}>
             APIs
           </a>

@@ -26,6 +26,14 @@ CREATE TABLE IF NOT EXISTS reports (
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS dashboards (
+    id          bigserial PRIMARY KEY,
+    name        text NOT NULL,
+    definition  jsonb NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id             bigserial PRIMARY KEY,
     username       text NOT NULL UNIQUE,

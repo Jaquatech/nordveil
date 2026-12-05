@@ -4,6 +4,9 @@ import { api, setUnauthorizedHandler } from "./api";
 import { ApiBuilder, ApiEdit } from "./ApiBuilder";
 import { ApiDetail } from "./ApiDetail";
 import { ApisPage } from "./ApisPage";
+import { DashboardEditor } from "./DashboardEditor";
+import { DashboardsPage } from "./DashboardsPage";
+import { DashboardView } from "./DashboardView";
 import { Login } from "./Login";
 import { ReportEditor } from "./ReportEditor";
 import { ReportsPage } from "./ReportsPage";
@@ -13,6 +16,10 @@ import "./styles.css";
 type Auth = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
 
 type Route =
+  | { page: "dashboards" }
+  | { page: "dashboard-new" }
+  | { page: "dashboard"; id: number }
+  | { page: "dashboard-edit"; id: number }
   | { page: "list" }
   | { page: "new" }
   | { page: "edit"; slug: string }
@@ -29,9 +36,19 @@ function safeDecode(text: string): string {
   }
 }
 
-// parseRoute reads #/apis, #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, and #/reports, #/reports/new and
-// #/reports/{id}. Any other hash shows the APIs list.
+// parseRoute reads #/dashboards, #/dashboards/new, #/dashboards/{id}/edit and #/dashboards/{id}, #/apis,
+// #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, and #/reports, #/reports/new and #/reports/{id}.
+// Any other hash shows the dashboards, the first page.
 export function parseRoute(hash: string): Route {
+  const d = /^#\/dashboards(?:\/(.+))?$/.exec(hash);
+  if (d) {
+    if (d[1] === undefined) return { page: "dashboards" };
+    if (d[1] === "new") return { page: "dashboard-new" };
+    const edit = /^(\d+)\/edit$/.exec(d[1]);
+    if (edit) return { page: "dashboard-edit", id: Number(edit[1]) };
+    if (/^\d+$/.test(d[1])) return { page: "dashboard", id: Number(d[1]) };
+    return { page: "dashboards" };
+  }
   const r = /^#\/reports(?:\/(.+))?$/.exec(hash);
   if (r) {
     if (r[1] === undefined) return { page: "reports" };
@@ -40,11 +57,19 @@ export function parseRoute(hash: string): Route {
     return { page: "reports" };
   }
   const m = /^#\/apis(?:\/(.+))?$/.exec(hash);
-  if (!m || m[1] === undefined) return { page: "list" };
+  if (!m) return { page: "dashboards" };
+  if (m[1] === undefined) return { page: "list" };
   if (m[1] === "new") return { page: "new" };
   const edit = /^(.+)\/edit$/.exec(m[1]);
   if (edit) return { page: "edit", slug: safeDecode(edit[1]) };
   return { page: "detail", slug: safeDecode(m[1]) };
+}
+
+// sectionOf is the navigation item a route belongs to.
+function sectionOf(route: Route): "dashboards" | "apis" | "reports" {
+  if (route.page.startsWith("dashboard")) return "dashboards";
+  if (route.page === "reports" || route.page.startsWith("report")) return "reports";
+  return "apis";
 }
 
 function useRoute(): Route {
@@ -94,9 +119,13 @@ function App() {
   return (
     <Shell
       username={auth.username}
-      section={route.page === "reports" || route.page.startsWith("report") ? "reports" : "apis"}
+      section={sectionOf(route)}
       onSignedOut={() => setAuth({ status: "out" })}
     >
+      {route.page === "dashboards" && <DashboardsPage />}
+      {route.page === "dashboard-new" && <DashboardEditor key="new" id={null} />}
+      {route.page === "dashboard" && <DashboardView key={route.id} id={route.id} />}
+      {route.page === "dashboard-edit" && <DashboardEditor key={`edit-${route.id}`} id={route.id} />}
       {route.page === "list" && <ApisPage />}
       {route.page === "new" && <ApiBuilder />}
       {route.page === "edit" && <ApiEdit key={route.slug} slug={route.slug} />}

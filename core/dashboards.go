@@ -1,0 +1,226 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/Jaquatech/nordveil/internal/web"
+	"github.com/jackc/pgx/v5"
+)
+
+// maxTiles is the most tiles a dashboard holds.
+const maxTiles = 24
+
+// refreshOptions are the refresh intervals a dashboard may use, in seconds. 0 is off.
+var refreshOptions = []int{0, 5, 30, 60, 300}
+
+// dashboardDef is what a dashboard shows: how often its tiles reload, and the tiles in order.
+type dashboardDef struct {
+	RefreshSeconds int    `json:"refreshSeconds"`
+	Tiles          []tile `json:"tiles"`
+}
+
+// tile is one saved report on a dashboard. A tile keeps the report's id even after the report is deleted.
+type tile struct {
+	ReportID int64  `json:"reportId"`
+	Width    string `json:"width"`
+}
+
+// savedDashboard is a dashboard kept under a name.
+type savedDashboard struct {
+	ID         int64           `json:"id"`
+	Name       string          `json:"name"`
+	Definition json.RawMessage `json:"definition"`
+	UpdatedAt  time.Time       `json:"updatedAt"`
+}
+
+// dashboardBody is what a dashboard is created or changed with.
+type dashboardBody struct {
+	Name       string       `json:"name"`
+	Definition dashboardDef `json:"definition"`
+}
+
+const dashboardColumns = `id, name, definition, updated_at`
+
+func scanDashboard(row pgx.Row) (savedDashboard, error) {
+	var d savedDashboard
+	var definition []byte
+	err := row.Scan(&d.ID, &d.Name, &definition, &d.UpdatedAt)
+	d.Definition = definition
+	return d, err
+}
+
+// checkDashboardDef checks the shape of a definition: refresh interval, tile count and tile widths.
+func checkDashboardDef(def dashboardDef) error {
+	if !slices.Contains(refreshOptions, def.RefreshSeconds) {
+		return badReport("refreshSeconds must be 0, 5, 30, 60 or 300")
+	}
+	if len(def.Tiles) > maxTiles {
+		return badReport("a dashboard holds at most %d tiles", maxTiles)
+	}
+	for i, t := range def.Tiles {
+		if t.Width != "half" && t.Width != "full" {
+			return badReport("tile %d width must be half or full", i+1)
+		}
+	}
+	return nil
+}
+
+// checkTileReports checks that every tile names one of the existing reports.
+func checkTileReports(tiles []tile, existing []int64) error {
+	for i, t := range tiles {
+		if !slices.Contains(existing, t.ReportID) {
+			return badReport("tile %d: report %d does not exist", i+1, t.ReportID)
+		}
+	}
+	return nil
+}
+
+// checkDashboardBody decodes a dashboard and checks it. It writes the error reply itself and reports false
+// when the body is refused.
+func (s *Server) checkDashboardBody(w http.ResponseWriter, r *http.Request) (dashboardBody, []byte, bool) {
+	var in dashboardBody
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<18)).Decode(&in); err != nil {
+		web.Error(w, http.StatusBadRequest, "invalid JSON")
+		return in, nil, false
+	}
+	name, err := cleanName(in.Name)
+	if err != nil {
+		reportFailure(w, "check dashboard", err)
+		return in, nil, false
+	}
+	in.Name = name
+	if in.Definition.Tiles == nil {
+		in.Definition.Tiles = []tile{}
+	}
+	if err := checkDashboardDef(in.Definition); err != nil {
+		reportFailure(w, "check dashboard", err)
+		return in, nil, false
+	}
+	if err := s.checkReportsExist(r, in.Definition.Tiles); err != nil {
+		reportFailure(w, "check dashboard", err)
+		return in, nil, false
+	}
+	definition, err := json.Marshal(in.Definition)
+	if err != nil {
+		fail(w, "encode dashboard", err)
+		return in, nil, false
+	}
+	return in, definition, true
+}
+
+// checkReportsExist looks up the reports that the tiles name.
+func (s *Server) checkReportsExist(r *http.Request, tiles []tile) error {
+	ids := make([]int64, 0, len(tiles))
+	for _, t := range tiles {
+		ids = append(ids, t.ReportID)
+	}
+	rows, err := s.db.Query(r.Context(), `SELECT id FROM reports WHERE id = ANY($1)`, ids)
+	if err != nil {
+		return err
+	}
+	existing, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	return checkTileReports(tiles, existing)
+}
+
+func (s *Server) listDashboards(w http.ResponseWriter, r *http.Request) {
+	rows, err := s.db.Query(r.Context(), `SELECT `+dashboardColumns+` FROM dashboards ORDER BY name, id`)
+	if err != nil {
+		fail(w, "list dashboards", err)
+		return
+	}
+	dashboards, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (savedDashboard, error) {
+		return scanDashboard(row)
+	})
+	if err != nil {
+		fail(w, "list dashboards", err)
+		return
+	}
+	if dashboards == nil {
+		dashboards = []savedDashboard{}
+	}
+	web.JSON(w, http.StatusOK, map[string]any{"dashboards": dashboards})
+}
+
+func (s *Server) getDashboard(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r.PathValue("id"))
+	if !ok {
+		web.Error(w, http.StatusNotFound, "no such dashboard")
+		return
+	}
+	d, err := scanDashboard(s.db.QueryRow(r.Context(),
+		`SELECT `+dashboardColumns+` FROM dashboards WHERE id = $1`, id))
+	if errors.Is(err, pgx.ErrNoRows) {
+		web.Error(w, http.StatusNotFound, "no such dashboard")
+		return
+	}
+	if err != nil {
+		fail(w, "get dashboard", err)
+		return
+	}
+	web.JSON(w, http.StatusOK, d)
+}
+
+func (s *Server) createDashboard(w http.ResponseWriter, r *http.Request) {
+	in, definition, ok := s.checkDashboardBody(w, r)
+	if !ok {
+		return
+	}
+	d, err := scanDashboard(s.db.QueryRow(r.Context(),
+		`INSERT INTO dashboards (name, definition) VALUES ($1, $2) RETURNING `+dashboardColumns,
+		in.Name, string(definition)))
+	if err != nil {
+		fail(w, "create dashboard", err)
+		return
+	}
+	web.JSON(w, http.StatusCreated, d)
+}
+
+func (s *Server) updateDashboard(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r.PathValue("id"))
+	if !ok {
+		web.Error(w, http.StatusNotFound, "no such dashboard")
+		return
+	}
+	in, definition, ok := s.checkDashboardBody(w, r)
+	if !ok {
+		return
+	}
+	d, err := scanDashboard(s.db.QueryRow(r.Context(),
+		`UPDATE dashboards SET name = $2, definition = $3, updated_at = now() WHERE id = $1
+		RETURNING `+dashboardColumns, id, in.Name, string(definition)))
+	if errors.Is(err, pgx.ErrNoRows) {
+		web.Error(w, http.StatusNotFound, "no such dashboard")
+		return
+	}
+	if err != nil {
+		fail(w, "update dashboard", err)
+		return
+	}
+	web.JSON(w, http.StatusOK, d)
+}
+
+// deleteDashboard removes the dashboard only. The reports it shows stay.
+func (s *Server) deleteDashboard(w http.ResponseWriter, r *http.Request) {
+	id, ok := parseID(r.PathValue("id"))
+	if !ok {
+		web.Error(w, http.StatusNotFound, "no such dashboard")
+		return
+	}
+	tag, err := s.db.Exec(r.Context(), `DELETE FROM dashboards WHERE id = $1`, id)
+	if err != nil {
+		fail(w, "delete dashboard", err)
+		return
+	}
+	if tag.RowsAffected() == 0 {
+		web.Error(w, http.StatusNotFound, "no such dashboard")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

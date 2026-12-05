@@ -82,6 +82,14 @@ Check 'report: save returns 201' ($saved.Code -eq 201) "status $($saved.Code)"
 $listedReports = @((Call 'Get' "$core/api/reports" $null).Data.reports | Where-Object { $_.id -eq $saved.Data.id })
 Check 'report: saved report is listed' ($listedReports.Count -eq 1) "listed $($listedReports.Count)"
 if ($saved.Code -eq 201) {
+  $dash = '{"name":"smoke dashboard","definition":{"refreshSeconds":0,"tiles":[{"reportId":' + $saved.Data.id + ',"width":"half"}]}}'
+  $made = Call 'Post' "$core/api/dashboards" $dash
+  Check 'dashboard: create with the report returns 201' ($made.Code -eq 201) "status $($made.Code)"
+  $listedDash = @((Call 'Get' "$core/api/dashboards" $null).Data.dashboards | Where-Object { $_.id -eq $made.Data.id })
+  Check 'dashboard: created dashboard is listed' ($listedDash.Count -eq 1) "listed $($listedDash.Count)"
+  if ($made.Code -eq 201) {
+    Expect 'delete dashboard' 204 "$core/api/dashboards/$($made.Data.id)" $admin '' 'Delete'
+  }
   Expect 'delete report' 204 "$core/api/reports/$($saved.Data.id)" $admin '' 'Delete'
 }
 

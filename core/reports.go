@@ -296,6 +296,15 @@ func scanReport(row pgx.Row) (savedReport, error) {
 	return rep, err
 }
 
+// cleanName trims a name and checks its length. Reports and dashboards share the rule.
+func cleanName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > 100 || strings.ContainsRune(name, 0) {
+		return "", badReport("name must be 1 to 100 characters")
+	}
+	return name, nil
+}
+
 // checkReportBody decodes a saved report and checks its name and its definition against the released API.
 // It writes the error reply itself and reports false when the body is refused.
 func (s *Server) checkReportBody(w http.ResponseWriter, r *http.Request) (reportBody, []byte, bool) {
@@ -304,9 +313,9 @@ func (s *Server) checkReportBody(w http.ResponseWriter, r *http.Request) (report
 		web.Error(w, http.StatusBadRequest, "invalid JSON")
 		return in, nil, false
 	}
-	name := strings.TrimSpace(in.Name)
-	if name == "" || utf8.RuneCountInString(name) > 100 || strings.ContainsRune(name, 0) {
-		web.Error(w, http.StatusBadRequest, "name must be 1 to 100 characters")
+	name, err := cleanName(in.Name)
+	if err != nil {
+		reportFailure(w, "check report", err)
 		return in, nil, false
 	}
 	in.Name = name
