@@ -104,7 +104,7 @@ export function fieldDisplay(field: Field, value: unknown): { text: string; titl
 }
 
 // decimalMark is the decimal separator of the user's locale.
-function decimalMark(): string {
+export function decimalMark(): string {
   return new Intl.NumberFormat().formatToParts(1.1).find((p) => p.type === "decimal")?.value ?? ".";
 }
 

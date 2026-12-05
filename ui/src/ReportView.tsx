@@ -59,6 +59,7 @@ export function ReportView({ id }: { id: number }) {
         load={(signal) => api.runSavedReport(id, {}, signal)}
         everyMs={0}
         view={savedView(report.name, report.definition, apis)}
+        reportName={report.name}
       />
     </>
   );
