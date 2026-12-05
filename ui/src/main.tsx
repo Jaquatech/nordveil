@@ -10,6 +10,7 @@ import { DashboardView } from "./DashboardView";
 import { Login } from "./Login";
 import { ReportEditor } from "./ReportEditor";
 import { ReportsPage } from "./ReportsPage";
+import { QualityPage } from "./QualityPage";
 import { ReportView } from "./ReportView";
 import { Shell, type Section } from "./Shell";
 import { canBuild, isAdmin, SessionContext } from "./session";
@@ -27,6 +28,7 @@ type Route =
   | { page: "new" }
   | { page: "edit"; slug: string }
   | { page: "detail"; slug: string }
+  | { page: "quality"; slug: string }
   | { page: "reports" }
   | { page: "report-new" }
   | { page: "report"; id: number }
@@ -41,8 +43,8 @@ function safeDecode(text: string): string {
 }
 
 // parseRoute reads #/dashboards, #/dashboards/new, #/dashboards/{id}/edit and #/dashboards/{id}, #/apis,
-// #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, #/reports, #/reports/new and #/reports/{id}, and #/users.
-// Any other hash shows the dashboards, the first page.
+// #/apis/new, #/apis/{slug}/edit, #/apis/{slug}/quality and #/apis/{slug}, #/reports, #/reports/new and
+// #/reports/{id}, and #/users. Any other hash shows the dashboards, the first page.
 export function parseRoute(hash: string): Route {
   const d = /^#\/dashboards(?:\/(.+))?$/.exec(hash);
   if (d) {
@@ -67,6 +69,8 @@ export function parseRoute(hash: string): Route {
   if (m[1] === "new") return { page: "new" };
   const edit = /^(.+)\/edit$/.exec(m[1]);
   if (edit) return { page: "edit", slug: safeDecode(edit[1]) };
+  const quality = /^(.+)\/quality$/.exec(m[1]);
+  if (quality) return { page: "quality", slug: safeDecode(quality[1]) };
   return { page: "detail", slug: safeDecode(m[1]) };
 }
 
@@ -90,6 +94,7 @@ function allowed(route: Route, role: Account["role"]): boolean {
     case "new":
     case "edit":
     case "detail":
+    case "quality":
     case "users":
       return isAdmin(role);
     default:
@@ -155,6 +160,7 @@ function App() {
         {shown.page === "new" && <ApiBuilder />}
         {shown.page === "edit" && <ApiEdit key={shown.slug} slug={shown.slug} />}
         {shown.page === "detail" && <ApiDetail key={shown.slug} slug={shown.slug} />}
+        {shown.page === "quality" && <QualityPage key={shown.slug} slug={shown.slug} />}
         {shown.page === "reports" && <ReportsPage />}
         {shown.page === "report-new" && <ReportEditor key="new" id={null} />}
         {shown.page === "report" &&

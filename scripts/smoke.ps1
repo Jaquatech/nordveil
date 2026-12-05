@@ -1,6 +1,6 @@
 # End-to-end check of the running stack: create an API, release it, send records, read them back,
-# run reports and save one, check the roles (a reporter and a viewer), then edit the API, revoke its token and
-# delete it, so nothing is left behind. Prints no passwords or tokens.
+# run reports and save one, check the roles (a reporter and a viewer), check the data quality report, then edit the
+# API, revoke its token and delete it, so nothing is left behind. Prints no passwords, tokens or record values.
 $ErrorActionPreference = 'Stop'
 $core = 'http://127.0.0.1:6100'
 $agent = 'http://127.0.0.1:6101'
@@ -155,6 +155,16 @@ try {
     else { Check "delete $role user" $false "found $($found.Count)" }
   }
 }
+
+# Data quality: one more record, with an undeclared field that holds an e-mail address. Over all time the report
+# counts four records; customerEmail is anonymized in one of them (A-1), and contact holds an untagged e-mail address.
+Expect 'record with an undeclared e-mail' 202 $ingest $client '{"orderId":"A-7","amount":5,"contact":"test.person@example.com"}'
+$quality = Call 'Get' "$core/api/apis/$slug/quality?days=0" $null
+$customer = @($quality.Data.fields | Where-Object { $_.name -eq 'customerEmail' })
+$contact = @($quality.Data.fields | Where-Object { $_.name -eq 'contact' })
+Check 'quality: 4 records, customerEmail anonymized in 1' ($quality.Code -eq 200 -and $quality.Data.records -eq 4 -and $customer.Count -eq 1 -and $customer[0].anonymized -eq 1) "status $($quality.Code), records $($quality.Data.records)"
+Check 'quality: contact has 1 possible e-mail address' ($contact.Count -eq 1 -and $contact[0].pii.email -eq 1) "found $($contact.Count) fields named contact"
+Check 'quality: personal data check fails' ($quality.Data.privacy -eq 'fail') "privacy $($quality.Data.privacy)"
 
 $edit = '{"name":"Sales smoke test","fields":[' +
   '{"name":"orderId","type":"string","required":true,"reportable":true},' +
