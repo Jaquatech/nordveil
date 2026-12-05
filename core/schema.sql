@@ -41,6 +41,10 @@ CREATE TABLE IF NOT EXISTS users (
     created_at     timestamptz NOT NULL DEFAULT now()
 );
 
+-- Existing users keep admin: the default fills the new column.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'admin'
+    CHECK (role IN ('admin', 'reporter', 'viewer'));
+
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  text PRIMARY KEY,
     user_id     bigint NOT NULL REFERENCES users(id) ON DELETE CASCADE,

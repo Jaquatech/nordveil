@@ -32,6 +32,16 @@ On an API's page you can also:
 - **Revoke** a client token. It stops working within 5 seconds.
 - **Delete** the API. This removes it, its client tokens and all its records permanently.
 
+## Users and roles
+
+An administrator adds people on the **Users** page, with one of three roles:
+
+- **Admin**: everything, including APIs, client tokens, records and users.
+- **Reporter**: builds reports and dashboards, and runs ad hoc queries. Sees only released APIs and their reportable fields.
+- **Viewer**: opens dashboards and saved reports, read only. No editor, and no raw sample records.
+
+Changing a role or a password signs that user out everywhere. Nobody can delete their own account, and the last administrator cannot be removed or demoted.
+
 ## Sign in to core
 
 The first administrator is created at startup, while the database has no users, from `ADMIN_USER` (`admin`) and `ADMIN_PASSWORD` in `deploy\.env`. The UI above uses the same account. To sign in with curl:
@@ -42,7 +52,7 @@ The first administrator is created at startup, while the database has no users, 
 
 Delete `login.json` and `nv.txt` when you are done. Sessions last 12 hours. `POST /api/auth/logout` ends one.
 
-- `ADMIN_PASSWORD` is used only when no user exists yet. Changing it later does nothing, and there is no password change yet.
+- `ADMIN_PASSWORD` is used only when no user exists yet. Changing it later does nothing. To change a password, use **Change password** in the sidebar, or an administrator sets it on the **Users** page.
 - After editing `deploy\.env`, run `docker compose -f deploy\docker-compose.yml up -d` to apply it.
 - Set `COOKIE_SECURE=true` only when core is served over HTTPS.
 

@@ -150,8 +150,26 @@ func (s *Server) createAPI(w http.ResponseWriter, r *http.Request) {
 	web.JSON(w, http.StatusCreated, in)
 }
 
+// forReporting is what a reporter or viewer sees of an API: its released reportable fields, nothing of the draft.
+func forReporting(a apiInfo) apiInfo {
+	fields := []schema.Field{}
+	for _, f := range a.ReleasedFields {
+		if f.Reportable {
+			fields = append(fields, f)
+		}
+	}
+	return apiInfo{Slug: a.Slug, Name: a.Name, Fields: fields, SchemaVersion: a.SchemaVersion, ReleasedFields: fields}
+}
+
+// listAPIs shows every API to an administrator. Reporters and viewers see released APIs only, with released
+// reportable fields only.
 func (s *Server) listAPIs(w http.ResponseWriter, r *http.Request) {
-	rows, err := s.db.Query(r.Context(), `SELECT `+apiColumns+` FROM apis ORDER BY slug`)
+	reporting := identityOf(r).Role != roleAdmin
+	query := `SELECT ` + apiColumns + ` FROM apis ORDER BY slug`
+	if reporting {
+		query = `SELECT ` + apiColumns + ` FROM apis WHERE released_at IS NOT NULL ORDER BY slug`
+	}
+	rows, err := s.db.Query(r.Context(), query)
 	if err != nil {
 		fail(w, "list apis", err)
 		return
@@ -162,6 +180,11 @@ func (s *Server) listAPIs(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, "list apis", err)
 		return
+	}
+	if reporting {
+		for i := range apis {
+			apis[i] = forReporting(apis[i])
+		}
 	}
 	web.JSON(w, http.StatusOK, map[string]any{"apis": apis})
 }

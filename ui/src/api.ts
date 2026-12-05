@@ -34,6 +34,23 @@ export interface StoredRecord {
   data: Record<string, unknown>;
 }
 
+// Roles. An admin manages APIs, users and everything else; a reporter builds reports and dashboards; a viewer
+// only looks at dashboards and saved reports.
+export type Role = "admin" | "reporter" | "viewer";
+
+// Account is who is signed in, as core reports it.
+export interface Account {
+  username: string;
+  role: Role;
+}
+
+export interface UserRow {
+  id: number;
+  username: string;
+  role: Role;
+  createdAt: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -82,10 +99,20 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 const enc = encodeURIComponent;
 
 export const api = {
-  me: () => request<{ username: string }>("GET", "/api/auth/me"),
+  me: () => request<Account>("GET", "/api/auth/me"),
   login: (username: string, password: string) =>
-    request<{ username: string }>("POST", "/api/auth/login", { username, password }),
+    request<Account>("POST", "/api/auth/login", { username, password }),
   logout: () => request<void>("POST", "/api/auth/logout"),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<void>("POST", "/api/auth/password", { currentPassword, newPassword }),
+  async listUsers(): Promise<UserRow[]> {
+    return (await request<{ users: UserRow[] }>("GET", "/api/users")).users;
+  },
+  createUser: (input: { username: string; password: string; role: Role }) =>
+    request<UserRow>("POST", "/api/users", input),
+  updateUser: (id: number, input: { role?: Role; password?: string }) =>
+    request<UserRow>("PUT", `/api/users/${id}`, input),
+  deleteUser: (id: number) => request<void>("DELETE", `/api/users/${id}`),
   async listApis(): Promise<Api[]> {
     return (await request<{ apis: Api[] }>("GET", "/api/apis")).apis;
   },
@@ -119,6 +146,9 @@ export const api = {
   deleteReport: (id: number) => request<void>("DELETE", `/api/reports/${id}`),
   runReport: (definition: ReportDef, signal?: AbortSignal) =>
     request<ReportResult>("POST", "/api/reports/query", definition, signal),
+  // runSavedReport runs a saved report as it is saved. Only tz and range in the body change it for this run.
+  runSavedReport: (id: number, body: RunBody, signal?: AbortSignal) =>
+    request<ReportResult>("POST", `/api/reports/${id}/run`, body, signal),
   async listDashboards(): Promise<SavedDashboard[]> {
     return (await request<{ dashboards: SavedDashboard[] }>("GET", "/api/dashboards")).dashboards;
   },
@@ -171,6 +201,12 @@ export interface SavedReport {
   name: string;
   definition: ReportDef;
   updatedAt: string;
+}
+
+// RunBody is what a saved report run may change. Absent keeps the saved value; range null removes it.
+export interface RunBody {
+  tz?: string;
+  range?: NonNullable<ReportDef["range"]> | null;
 }
 
 export interface ReportRow {

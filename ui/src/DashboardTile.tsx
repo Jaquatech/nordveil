@@ -1,15 +1,15 @@
 import { useEffect } from "react";
-import type { Api, SavedReport, TileWidth } from "./api";
+import { api, type Api, type SavedReport, type TileWidth } from "./api";
 import { ErrorText } from "./common";
-import { withWindow } from "./dashboardModel";
-import { GroupChart, GroupTable, Headline, Notes, SampleTable, viewItems, type PreviewView } from "./ReportOutput";
-import { findField, isTimeField, RECEIVED, reportFields } from "./reportModel";
+import { windowBody } from "./dashboardModel";
+import { GroupChart, GroupTable, Headline, Notes, SampleTable, savedView, viewItems } from "./ReportOutput";
 import { useReportRun } from "./useReportRun";
 
 const TILE_ROWS = 10; // a table tile shows at most this many rows
 
 // DashboardTile runs one saved report by itself, on the dashboard's schedule, and draws it as the report maker does.
-// report is undefined when the report was deleted. A failed run shows its message inside this tile only.
+// Every role runs it through the saved report's run route. report is undefined when the report was deleted.
+// A failed run shows its message inside this tile only.
 export function DashboardTile({
   report,
   width,
@@ -25,15 +25,17 @@ export function DashboardTile({
   everyMs: number; // 0 is off
   onUpdated: (at: Date) => void;
 }) {
-  const definition = report?.definition;
-  const query = definition === undefined ? null : JSON.stringify(withWindow(definition, from));
-  const { result, error, loading, updatedAt } = useReportRun(query, everyMs);
+  const id = report?.id;
+  const body = windowBody(from);
+  const query = id === undefined ? null : `${id}:${JSON.stringify(body)}`;
+  const load = id === undefined ? null : (signal: AbortSignal) => api.runSavedReport(id, body, signal);
+  const { result, error, loading, updatedAt } = useReportRun(query, everyMs, load);
 
   useEffect(() => {
     if (updatedAt) onUpdated(updatedAt);
   }, [updatedAt, onUpdated]);
 
-  if (report === undefined || definition === undefined) {
+  if (report === undefined) {
     return (
       <section className={width === "full" ? "panel tile full" : "panel tile"}>
         <div className="panel-head">
@@ -44,17 +46,7 @@ export function DashboardTile({
     );
   }
 
-  const groupBy = definition.groupBy;
-  const fields = reportFields(apis.find((a) => a.slug === definition.api));
-  const group = groupBy ? (findField(fields, groupBy.field) ?? null) : null;
-  const view: PreviewView = {
-    title: report.name,
-    op: definition.measure.op,
-    group,
-    bucket: group && isTimeField(group) ? (groupBy?.bucket ?? null) : null,
-    chart: definition.chart,
-    fields: fields.filter((f) => f.name !== RECEIVED),
-  };
+  const view = savedView(report.name, report.definition, apis);
   const items = result ? viewItems(result, view) : [];
   const charted = view.chart === "bar" || view.chart === "line";
 
@@ -70,7 +62,7 @@ export function DashboardTile({
       {result && (
         <div className={loading ? "preview-body reloading" : "preview-body"} aria-busy={loading}>
           <Headline result={result} op={view.op} />
-          {charted && group && items.length > 0 && (
+          {charted && view.group && items.length > 0 && (
             <GroupChart
               items={items}
               kind={view.chart === "line" ? "line" : "bar"}
@@ -78,11 +70,11 @@ export function DashboardTile({
               title={report.name}
             />
           )}
-          {charted && !group && <p className="hint">Group the report by a field to see a chart.</p>}
-          {view.chart === "table" && group && items.length > 0 && (
-            <GroupTable group={group} items={items} limit={TILE_ROWS} />
+          {charted && !view.group && <p className="hint">Group the report by a field to see a chart.</p>}
+          {view.chart === "table" && view.group && items.length > 0 && (
+            <GroupTable group={view.group} items={items} limit={TILE_ROWS} />
           )}
-          {view.chart === "table" && !group && result.sample.length > 0 && (
+          {view.chart === "table" && !view.group && result.sample.length > 0 && (
             <SampleTable sample={result.sample} fields={view.fields} limit={TILE_ROWS} />
           )}
           <Notes result={result} />

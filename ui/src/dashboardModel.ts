@@ -1,4 +1,4 @@
-import type { ReportDef } from "./api";
+import type { RunBody } from "./api";
 import { RECEIVED } from "./reportModel";
 
 // Pure rules for dashboards: refresh intervals, the time window and the tile limit. No React here.
@@ -37,9 +37,9 @@ export function windowFrom(key: WindowKey, now: Date): string | null {
   return new Date(now.getTime() - days * DAY_MS).toISOString();
 }
 
-// withWindow replaces a report's own time range with the dashboard's window. All time keeps the report's range.
-// The change is only in the definition that is run, never saved.
-export function withWindow(def: ReportDef, from: string | null): ReportDef {
-  if (from === null) return def;
-  return { ...def, range: { field: RECEIVED, from, to: null } };
+// windowBody is the run body for a dashboard window: its range replaces the report's own for this run only, never
+// saved. All time sends nothing, so the report's own range is kept.
+export function windowBody(from: string | null): RunBody {
+  if (from === null) return {};
+  return { range: { field: RECEIVED, from, to: null } };
 }

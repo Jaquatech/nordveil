@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { api, setUnauthorizedHandler } from "./api";
+import { api, setUnauthorizedHandler, type Account } from "./api";
 import { ApiBuilder, ApiEdit } from "./ApiBuilder";
 import { ApiDetail } from "./ApiDetail";
 import { ApisPage } from "./ApisPage";
@@ -10,10 +10,13 @@ import { DashboardView } from "./DashboardView";
 import { Login } from "./Login";
 import { ReportEditor } from "./ReportEditor";
 import { ReportsPage } from "./ReportsPage";
-import { Shell } from "./Shell";
+import { ReportView } from "./ReportView";
+import { Shell, type Section } from "./Shell";
+import { canBuild, isAdmin, SessionContext } from "./session";
+import { UsersPage } from "./UsersPage";
 import "./styles.css";
 
-type Auth = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
+type Auth = { status: "loading" } | { status: "out" } | { status: "in"; account: Account };
 
 type Route =
   | { page: "dashboards" }
@@ -26,7 +29,8 @@ type Route =
   | { page: "detail"; slug: string }
   | { page: "reports" }
   | { page: "report-new" }
-  | { page: "report"; id: number };
+  | { page: "report"; id: number }
+  | { page: "users" };
 
 function safeDecode(text: string): string {
   try {
@@ -37,7 +41,7 @@ function safeDecode(text: string): string {
 }
 
 // parseRoute reads #/dashboards, #/dashboards/new, #/dashboards/{id}/edit and #/dashboards/{id}, #/apis,
-// #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, and #/reports, #/reports/new and #/reports/{id}.
+// #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, #/reports, #/reports/new and #/reports/{id}, and #/users.
 // Any other hash shows the dashboards, the first page.
 export function parseRoute(hash: string): Route {
   const d = /^#\/dashboards(?:\/(.+))?$/.exec(hash);
@@ -56,6 +60,7 @@ export function parseRoute(hash: string): Route {
     if (/^\d+$/.test(r[1])) return { page: "report", id: Number(r[1]) };
     return { page: "reports" };
   }
+  if (hash === "#/users") return { page: "users" };
   const m = /^#\/apis(?:\/(.+))?$/.exec(hash);
   if (!m) return { page: "dashboards" };
   if (m[1] === undefined) return { page: "list" };
@@ -66,10 +71,30 @@ export function parseRoute(hash: string): Route {
 }
 
 // sectionOf is the navigation item a route belongs to.
-function sectionOf(route: Route): "dashboards" | "apis" | "reports" {
+function sectionOf(route: Route): Section {
   if (route.page.startsWith("dashboard")) return "dashboards";
   if (route.page === "reports" || route.page.startsWith("report")) return "reports";
+  if (route.page === "users") return "users";
   return "apis";
+}
+
+// allowed reports whether a role may use a route. A route the role may not use shows the dashboards instead.
+// The screens and the core both check this; the core is the one that counts.
+function allowed(route: Route, role: Account["role"]): boolean {
+  switch (route.page) {
+    case "dashboard-new":
+    case "dashboard-edit":
+    case "report-new":
+      return canBuild(role);
+    case "list":
+    case "new":
+    case "edit":
+    case "detail":
+    case "users":
+      return isAdmin(role);
+    default:
+      return true;
+  }
 }
 
 function useRoute(): Route {
@@ -94,8 +119,8 @@ function App() {
   useEffect(() => {
     let current = true;
     api.me().then(
-      (me) => {
-        if (current) setAuth({ status: "in", username: me.username });
+      (account) => {
+        if (current) setAuth({ status: "in", account });
       },
       () => {
         if (current) setAuth({ status: "out" });
@@ -114,26 +139,33 @@ function App() {
     );
   }
   if (auth.status === "out") {
-    return <Login onSignedIn={(username) => setAuth({ status: "in", username })} />;
+    return <Login onSignedIn={(account) => setAuth({ status: "in", account })} />;
   }
+
+  const account = auth.account;
+  const shown: Route = allowed(route, account.role) ? route : { page: "dashboards" };
   return (
-    <Shell
-      username={auth.username}
-      section={sectionOf(route)}
-      onSignedOut={() => setAuth({ status: "out" })}
-    >
-      {route.page === "dashboards" && <DashboardsPage />}
-      {route.page === "dashboard-new" && <DashboardEditor key="new" id={null} />}
-      {route.page === "dashboard" && <DashboardView key={route.id} id={route.id} />}
-      {route.page === "dashboard-edit" && <DashboardEditor key={`edit-${route.id}`} id={route.id} />}
-      {route.page === "list" && <ApisPage />}
-      {route.page === "new" && <ApiBuilder />}
-      {route.page === "edit" && <ApiEdit key={route.slug} slug={route.slug} />}
-      {route.page === "detail" && <ApiDetail key={route.slug} slug={route.slug} />}
-      {route.page === "reports" && <ReportsPage />}
-      {route.page === "report-new" && <ReportEditor key="new" id={null} />}
-      {route.page === "report" && <ReportEditor key={route.id} id={route.id} />}
-    </Shell>
+    <SessionContext.Provider value={account}>
+      <Shell account={account} section={sectionOf(shown)} onSignedOut={() => setAuth({ status: "out" })}>
+        {shown.page === "dashboards" && <DashboardsPage />}
+        {shown.page === "dashboard-new" && <DashboardEditor key="new" id={null} />}
+        {shown.page === "dashboard" && <DashboardView key={shown.id} id={shown.id} />}
+        {shown.page === "dashboard-edit" && <DashboardEditor key={`edit-${shown.id}`} id={shown.id} />}
+        {shown.page === "list" && <ApisPage />}
+        {shown.page === "new" && <ApiBuilder />}
+        {shown.page === "edit" && <ApiEdit key={shown.slug} slug={shown.slug} />}
+        {shown.page === "detail" && <ApiDetail key={shown.slug} slug={shown.slug} />}
+        {shown.page === "reports" && <ReportsPage />}
+        {shown.page === "report-new" && <ReportEditor key="new" id={null} />}
+        {shown.page === "report" &&
+          (account.role === "viewer" ? (
+            <ReportView key={shown.id} id={shown.id} />
+          ) : (
+            <ReportEditor key={shown.id} id={shown.id} />
+          ))}
+        {shown.page === "users" && <UsersPage />}
+      </Shell>
+    </SessionContext.Provider>
   );
 }
 

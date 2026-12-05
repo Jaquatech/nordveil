@@ -4,10 +4,12 @@ import { ErrorText, go } from "./common";
 import { windowFrom, WINDOWS, type WindowKey } from "./dashboardModel";
 import { formatClock } from "./format";
 import { DashboardTile } from "./DashboardTile";
+import { canBuild, useSession } from "./session";
 
 // DashboardView shows one dashboard: its tiles run on its own schedule, under a time window chosen here.
-// The window is not saved. It replaces each report's range while it is on.
+// The window is not saved. It replaces each report's range while it is on. Only roles that can build see Edit.
 export function DashboardView({ id }: { id: number }) {
+  const build = canBuild(useSession().role);
   const [dash, setDash] = useState<SavedDashboard | null>(null);
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [apis, setApis] = useState<Api[]>([]);
@@ -83,9 +85,11 @@ export function DashboardView({ id }: { id: number }) {
               ))}
             </select>
           </label>
-          <button className="btn quiet" onClick={() => go(`#/dashboards/${id}/edit`)}>
-            Edit
-          </button>
+          {build && (
+            <button className="btn quiet" onClick={() => go(`#/dashboards/${id}/edit`)}>
+              Edit
+            </button>
+          )}
         </div>
       </header>
 
@@ -95,9 +99,11 @@ export function DashboardView({ id }: { id: number }) {
             <p>
               <strong>This dashboard has no tiles yet</strong>
             </p>
-            <button className="btn" onClick={() => go(`#/dashboards/${id}/edit`)}>
-              Edit dashboard
-            </button>
+            {build && (
+              <button className="btn" onClick={() => go(`#/dashboards/${id}/edit`)}>
+                Edit dashboard
+              </button>
+            )}
           </div>
         </section>
       )}

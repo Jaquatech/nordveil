@@ -2,9 +2,12 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Api, type SavedReport } from "./api";
 import { ErrorText, go } from "./common";
 import { formatReceived } from "./format";
+import { canBuild, useSession } from "./session";
 
 // ReportsPage lists the saved reports, with the API each one reports on and when it was last changed.
+// Only roles that can build reports see the button to make one.
 export function ReportsPage() {
+  const build = canBuild(useSession().role);
   const [reports, setReports] = useState<SavedReport[] | null>(null);
   const [apis, setApis] = useState<Api[]>([]);
   const [error, setError] = useState("");
@@ -32,11 +35,13 @@ export function ReportsPage() {
         <div>
           <h1>Reports</h1>
         </div>
-        <div className="actions">
-          <button className="btn" onClick={() => go("#/reports/new")}>
-            New report
-          </button>
-        </div>
+        {build && (
+          <div className="actions">
+            <button className="btn" onClick={() => go("#/reports/new")}>
+              New report
+            </button>
+          </div>
+        )}
       </header>
       <ErrorText message={error} />
       {reports === null && !error && <p className="hint">Loading…</p>}
@@ -46,9 +51,11 @@ export function ReportsPage() {
             <p>
               <strong>No reports yet</strong>
             </p>
-            <button className="btn" onClick={() => go("#/reports/new")}>
-              New report
-            </button>
+            {build && (
+              <button className="btn" onClick={() => go("#/reports/new")}>
+                New report
+              </button>
+            )}
           </div>
         </section>
       )}

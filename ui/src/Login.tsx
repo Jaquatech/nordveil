@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { api, errorText } from "./api";
+import { api, errorText, type Account } from "./api";
 import { ErrorText } from "./common";
 
-// Login asks for the administrator's username and password. Nothing is stored: the session is a cookie.
-export function Login({ onSignedIn }: { onSignedIn: (username: string) => void }) {
+// Login asks for the username and password of a user. Nothing is stored: the session is a cookie.
+export function Login({ onSignedIn }: { onSignedIn: (account: Account) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -14,9 +14,9 @@ export function Login({ onSignedIn }: { onSignedIn: (username: string) => void }
     setBusy(true);
     setError("");
     try {
-      const me = await api.login(username.trim(), password);
+      const account = await api.login(username.trim(), password);
       setPassword("");
-      onSignedIn(me.username);
+      onSignedIn(account);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);

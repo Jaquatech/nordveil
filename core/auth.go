@@ -7,8 +7,11 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -29,29 +32,76 @@ const (
 	badLogin          = "wrong username or password"
 )
 
-// User is an administrator who can sign in.
+// The roles a user can have. The admin token counts as admin.
+const (
+	roleAdmin    = "admin"
+	roleReporter = "reporter"
+	roleViewer   = "viewer"
+)
+
+// errUsernameTaken and errLastAdmin are returned by AuthStore; handlers answer them with 409.
+var (
+	errUsernameTaken = errors.New("username taken")
+	errLastAdmin     = errors.New("the last administrator cannot be removed or demoted")
+)
+
+// User is a user who can sign in. The password is kept only as a bcrypt hash.
 type User struct {
 	ID           int64
 	Username     string
 	PasswordHash string
+	Role         string
 }
 
-// Session is a signed-in session, found by the hash of its cookie token.
+// Session is a signed-in session, found by the hash of its cookie token. Role is read with the session on every request.
 type Session struct {
+	UserID    int64
 	Username  string
+	Role      string
 	ExpiresAt time.Time
 }
 
+// userChange is what UpdateUser changes. An empty field keeps what it has.
+type userChange struct {
+	role         string
+	passwordHash string
+	keepSession  string // token hash of the one session that stays signed in; empty keeps none
+}
+
 // AuthStore keeps users and sessions. Postgres implements it (auth_postgres.go); tests use an in-memory one.
+// Changing a role or password removes the user's sessions (but keepSession) in the same change.
 type AuthStore interface {
 	UserCount(ctx context.Context) (int, error)
-	CreateUser(ctx context.Context, username, passwordHash string) error
+	// CreateUser returns errUsernameTaken when the username exists.
+	CreateUser(ctx context.Context, username, passwordHash, role string) (UserInfo, error)
+	ListUsers(ctx context.Context) ([]UserInfo, error)
+	// UpdateUser reports found=false, with no error, when there is no such user. It returns errLastAdmin when
+	// the change would leave no administrator.
+	UpdateUser(ctx context.Context, id int64, change userChange) (info UserInfo, found bool, err error)
+	// DeleteUser reports found=false, with no error, when there is no such user. Errors as UpdateUser.
+	DeleteUser(ctx context.Context, id int64) (found bool, err error)
 	// UserByName reports found=false, with no error, when there is no such user.
 	UserByName(ctx context.Context, username string) (user User, found bool, err error)
 	CreateSession(ctx context.Context, tokenHash string, userID int64, expiresAt time.Time) error
 	// SessionByHash reports found=false, with no error, when there is no such session.
 	SessionByHash(ctx context.Context, tokenHash string) (session Session, found bool, err error)
 	DeleteSession(ctx context.Context, tokenHash string) error
+}
+
+// identity is who a request is from, set by guard.
+type identity struct {
+	UserID   int64 // 0 for the admin token
+	Username string
+	Role     string
+	cookie   bool // signed in with a session cookie, so writes need X-Nordveil
+}
+
+type identityKey struct{}
+
+// identityOf returns who guard let through. It is the zero identity outside a guarded route.
+func identityOf(r *http.Request) identity {
+	who, _ := r.Context().Value(identityKey{}).(identity)
+	return who
 }
 
 // dummyHash is compared against when the username is unknown, so unknown and wrong-password
@@ -68,30 +118,46 @@ var dummyHash = sync.OnceValue(func() []byte {
 	return hash
 })
 
-// requireAdmin lets through a request with the ADMIN_TOKEN bearer, or with a valid session cookie.
-// A cookie request that is not GET or HEAD must also send X-Nordveil: 1. Other localhost pages count
-// as same-site, so SameSite alone does not stop them; a custom header forces a CORS preflight.
-func (s *Server) requireAdmin(next http.HandlerFunc) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		if web.HasBearer(r, s.adminToken) {
-			next(w, r)
-			return
+// guard returns the wrapper for a route that only the given roles may call. With no roles, nobody gets in.
+// A request with the ADMIN_TOKEN bearer is an administrator. A session's role is read from the database on
+// every request, so a change applies at once. Unknown roles are refused. Otherwise: 401 without a session,
+// 403 with the wrong role. A cookie request that is not GET or HEAD must also send X-Nordveil: 1. Other
+// localhost pages count as same-site, so SameSite alone does not stop them; a custom header forces a CORS preflight.
+func (s *Server) guard(roles ...string) func(http.HandlerFunc) http.HandlerFunc {
+	return func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			who, ok, err := s.identify(r)
+			if err != nil {
+				fail(w, "check session", err)
+				return
+			}
+			if !ok {
+				web.Error(w, http.StatusUnauthorized, "unauthorized")
+				return
+			}
+			if !slices.Contains(roles, who.Role) || !validRole(who.Role) {
+				web.Error(w, http.StatusForbidden, "forbidden")
+				return
+			}
+			if who.cookie && !readOnly(r) && !hasNordveilHeader(r) {
+				web.Error(w, http.StatusForbidden, "X-Nordveil header required")
+				return
+			}
+			next(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, who)))
 		}
-		_, ok, err := s.session(r)
-		if err != nil {
-			fail(w, "check session", err)
-			return
-		}
-		if !ok {
-			web.Error(w, http.StatusUnauthorized, "unauthorized")
-			return
-		}
-		if !readOnly(r) && !hasNordveilHeader(r) {
-			web.Error(w, http.StatusForbidden, "X-Nordveil header required")
-			return
-		}
-		next(w, r)
 	}
+}
+
+// identify returns who the request is from. ok is false without a valid bearer or session.
+func (s *Server) identify(r *http.Request) (identity, bool, error) {
+	if web.HasBearer(r, s.adminToken) {
+		return identity{Role: roleAdmin}, true, nil
+	}
+	sess, ok, err := s.session(r)
+	if err != nil || !ok {
+		return identity{}, false, err
+	}
+	return identity{UserID: sess.UserID, Username: sess.Username, Role: sess.Role, cookie: true}, true, nil
 }
 
 // session returns the session named by the request cookie. An expired session is deleted and reported as not found.
@@ -112,6 +178,12 @@ func (s *Server) session(r *http.Request) (Session, bool, error) {
 		log.Printf("delete expired session: %v", err)
 	}
 	return Session{}, false, nil
+}
+
+// account is who is signed in, as sign-in and me reply.
+type account struct {
+	Username string `json:"username"`
+	Role     string `json:"role"`
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -162,7 +234,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s.limiter.reset(in.Username)
 	http.SetCookie(w, s.sessionCookie(token, int(sessionTTL.Seconds())))
-	web.JSON(w, http.StatusOK, map[string]string{"username": user.Username})
+	web.JSON(w, http.StatusOK, account{Username: user.Username, Role: user.Role})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -190,7 +262,78 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		web.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	web.JSON(w, http.StatusOK, map[string]string{"username": sess.Username})
+	web.JSON(w, http.StatusOK, account{Username: sess.Username, Role: sess.Role})
+}
+
+// changePassword lets a signed-in user change their own password. Their other sessions end; this one stays.
+// A wrong current password counts toward the sign-in rate limit. Only a session can use it, not the admin token.
+func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) {
+	sess, ok, err := s.session(r)
+	if err != nil {
+		fail(w, "check session", err)
+		return
+	}
+	if !ok {
+		web.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if !hasNordveilHeader(r) {
+		web.Error(w, http.StatusForbidden, "X-Nordveil header required")
+		return
+	}
+	var in struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		web.Error(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if err := checkPassword(in.NewPassword); err != nil {
+		web.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	now := time.Now()
+	if s.limiter.blocked(sess.Username, now) {
+		web.Error(w, http.StatusTooManyRequests, "too many failed attempts, try again in a minute")
+		return
+	}
+	ctx := r.Context()
+	user, found, err := s.auth.UserByName(ctx, sess.Username)
+	if err != nil {
+		fail(w, "find user", err)
+		return
+	}
+	if !found {
+		web.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(in.CurrentPassword)) != nil {
+		s.limiter.failed(sess.Username, now)
+		web.Error(w, http.StatusBadRequest, "current password is wrong")
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.NewPassword), bcryptCost)
+	if err != nil {
+		fail(w, "hash password", err)
+		return
+	}
+	c, err := r.Cookie(sessionCookieName)
+	if err != nil {
+		web.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	_, found, err = s.auth.UpdateUser(ctx, user.ID, userChange{passwordHash: string(hash), keepSession: sha256Hex(c.Value)})
+	if err != nil {
+		fail(w, "change password", err)
+		return
+	}
+	if !found {
+		web.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	s.limiter.reset(sess.Username)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s *Server) sessionCookie(value string, maxAge int) *http.Cookie {
@@ -220,6 +363,20 @@ func readOnly(r *http.Request) bool {
 	return r.Method == http.MethodGet || r.Method == http.MethodHead
 }
 
+// validRole reports whether role is one of the roles a user can have.
+func validRole(role string) bool {
+	return role == roleAdmin || role == roleReporter || role == roleViewer
+}
+
+// checkPassword checks the length rule for a new password. The error names the rule, never the password.
+func checkPassword(password string) error {
+	if utf8.RuneCountInString(password) < minPasswordChars || len(password) > maxPasswordBytes {
+		return fmt.Errorf("password must have at least %d characters and at most %d bytes",
+			minPasswordChars, maxPasswordBytes)
+	}
+	return nil
+}
+
 // bootstrapAdmin creates the first administrator from ADMIN_USER and ADMIN_PASSWORD, but only while no user exists.
 // Existing users are never changed.
 func bootstrapAdmin(ctx context.Context, store AuthStore, username, password string) error {
@@ -234,16 +391,15 @@ func bootstrapAdmin(ctx context.Context, store AuthStore, username, password str
 	if n > 0 {
 		return nil
 	}
-	if utf8.RuneCountInString(password) < minPasswordChars || len(password) > maxPasswordBytes {
-		log.Printf("no admin user created: ADMIN_PASSWORD must have at least %d characters and at most %d bytes",
-			minPasswordChars, maxPasswordBytes)
+	if err := checkPassword(password); err != nil {
+		log.Printf("no admin user created: ADMIN_PASSWORD: %v", err)
 		return nil
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcryptCost)
 	if err != nil {
 		return err
 	}
-	if err := store.CreateUser(ctx, username, string(hash)); err != nil {
+	if _, err := store.CreateUser(ctx, username, string(hash), roleAdmin); err != nil {
 		return err
 	}
 	log.Printf("admin user %s created", username)

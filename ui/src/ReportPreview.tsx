@@ -1,11 +1,23 @@
+import type { ReportResult } from "./api";
 import { ErrorText } from "./common";
 import { formatClock } from "./format";
 import { GroupChart, GroupTable, Headline, Notes, SampleTable, viewItems, type PreviewView } from "./ReportOutput";
 import { useReportRun } from "./useReportRun";
 
 // ReportPreview runs the report by itself and shows the headline, notes, chart, rows and latest records.
-export function ReportPreview({ query, everyMs, view }: { query: string | null; everyMs: number; view: PreviewView }) {
-  const { result, error, loading, updatedAt } = useReportRun(query, everyMs);
+// query is the key of the run (null: nothing to run yet); load runs it. Runs again when query changes, and on everyMs.
+export function ReportPreview({
+  query,
+  load,
+  everyMs,
+  view,
+}: {
+  query: string | null;
+  load: ((signal: AbortSignal) => Promise<ReportResult>) | null;
+  everyMs: number;
+  view: PreviewView;
+}) {
+  const { result, error, loading, updatedAt } = useReportRun(query, everyMs, load);
 
   if (query === null) {
     return (

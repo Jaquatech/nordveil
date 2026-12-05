@@ -87,6 +87,7 @@ export function ReportEditor({ id }: { id: number | null }) {
   const def = buildDef(form, fields);
   // The JSON text is the run key: the preview runs again only when the definition really changes.
   const query = def === null ? null : JSON.stringify(def);
+  const run = def === null ? null : (signal: AbortSignal) => api.runReport(def, signal);
   const name = form.name.trim();
   const group = findField(fields, form.group) ?? null;
   const measure = findField(fields, form.measure);
@@ -178,7 +179,7 @@ export function ReportEditor({ id }: { id: number | null }) {
             )}
           </div>
         </section>
-        <ReportPreview query={query} everyMs={auto ? everyMs : 0} view={view} />
+        <ReportPreview query={query} load={run} everyMs={auto ? everyMs : 0} view={view} />
       </div>
     </>
   );
