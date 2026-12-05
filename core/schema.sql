@@ -17,6 +17,15 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS reports (
+    id          bigserial PRIMARY KEY,
+    name        text NOT NULL,
+    api_slug    text NOT NULL REFERENCES apis(slug) ON DELETE CASCADE,
+    definition  jsonb NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS users (
     id             bigserial PRIMARY KEY,
     username       text NOT NULL UNIQUE,

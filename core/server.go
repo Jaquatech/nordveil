@@ -50,6 +50,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/apis/{slug}/tokens", admin(s.createToken))
 	mux.HandleFunc("DELETE /api/apis/{slug}/tokens/{id}", admin(s.revokeToken))
 	mux.HandleFunc("GET /api/apis/{slug}/records", admin(s.listRecords))
+	mux.HandleFunc("POST /api/reports/query", admin(s.runReport))
+	mux.HandleFunc("GET /api/reports", admin(s.listReports))
+	mux.HandleFunc("POST /api/reports", admin(s.createReport))
+	mux.HandleFunc("PUT /api/reports/{id}", admin(s.updateReport))
+	mux.HandleFunc("DELETE /api/reports/{id}", admin(s.deleteReport))
 	mux.HandleFunc("GET /internal/releases", web.RequireToken(s.internalToken, s.releases))
 	mux.HandleFunc("/", s.serveUI)
 	return mux

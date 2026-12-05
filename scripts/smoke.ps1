@@ -1,5 +1,5 @@
 # End-to-end check of the running stack: create an API, release it, send records, read them back,
-# then edit it, revoke its token and delete it, so nothing is left behind.
+# run reports and save one, then edit it, revoke its token and delete it, so nothing is left behind.
 # Prints no passwords or tokens.
 $ErrorActionPreference = 'Stop'
 $core = 'http://127.0.0.1:6100'
@@ -40,6 +40,50 @@ else { "FAIL  stored $(@($records).Count) records, $tagged tagged"; $failed++ }
 $first = @($records | Where-Object { $_.data.orderId -eq 'A-1' })
 if ($first.Count -eq 1 -and [double]$first[0].data.amount -eq 186.705) { 'ok    decimal stored as sent (186.705)' }
 else { 'FAIL  decimal value not stored as sent'; $failed++ }
+
+# Reports over the same three records: A-1 (amount 186.705, customerEmail tagged), A-2 (amount 10),
+# A-3 (amount 20, office Oulu). Only status codes and numbers are printed.
+function Call($method, $uri, $body) {
+  try {
+    $r = Invoke-WebRequest -UseBasicParsing -Method $method -Uri $uri -Headers $admin -Body $body -ContentType 'application/json'
+    return @{ Code = [int]$r.StatusCode; Data = ($r.Content | ConvertFrom-Json) }
+  } catch {
+    if (-not $_.Exception.Response) { throw }
+    return @{ Code = [int]$_.Exception.Response.StatusCode; Data = $null }
+  }
+}
+function Report($body) { Call 'Post' "$core/api/reports/query" $body }
+function Check($name, $ok, $detail) {
+  if ($ok) { "ok    $name" } else { "FAIL  $name ($detail)"; $script:failed++ }
+}
+
+$sum = Report ('{"api":"' + $slug + '","measure":{"op":"sum","field":"amount"},"groupBy":null,"filters":[],"range":null,"chart":"number"}')
+Check 'report: sum of amount is 216.71' ($sum.Code -eq 200 -and [double]$sum.Data.total.value -eq 216.71) "status $($sum.Code), total $($sum.Data.total.value)"
+
+$byOrder = Report ('{"api":"' + $slug + '","measure":{"op":"count"},"groupBy":{"field":"orderId"},"filters":[],"range":null,"chart":"table"}')
+Check 'report: count by orderId has 3 rows' ($byOrder.Code -eq 200 -and @($byOrder.Data.rows).Count -eq 3) "status $($byOrder.Code), rows $(@($byOrder.Data.rows).Count)"
+
+$month = Report ('{"api":"' + $slug + '","tz":"Europe/Helsinki","measure":{"op":"count"},"groupBy":{"field":"$received","bucket":"month"},"filters":[],"range":null,"chart":"bar"}')
+$monthCount = if (@($month.Data.rows).Count -eq 1) { $month.Data.rows[0].count } else { "rows $(@($month.Data.rows).Count)" }
+Check 'report: count by month in Helsinki is one row of 3' ($month.Code -eq 200 -and $monthCount -eq 3) "status $($month.Code), $monthCount"
+
+$filtered = Report ('{"api":"' + $slug + '","measure":{"op":"count"},"groupBy":null,"filters":[{"field":"amount","op":"gte","values":["15"]}],"range":null,"chart":"number"}')
+Check 'report: amount gte 15 counts 2' ($filtered.Code -eq 200 -and $filtered.Data.total.count -eq 2) "status $($filtered.Code), count $($filtered.Data.total.count)"
+
+$ranged = Report ('{"api":"' + $slug + '","measure":{"op":"count"},"groupBy":null,"filters":[],"range":{"field":"$received","from":"2000-01-01T00:00:00Z","to":null},"chart":"number"}')
+Check 'report: range from 2000 counts 3' ($ranged.Code -eq 200 -and $ranged.Data.total.count -eq 3) "status $($ranged.Code), count $($ranged.Data.total.count)"
+
+$tagged = Report ('{"api":"' + $slug + '","measure":{"op":"count"},"groupBy":{"field":"customerEmail"},"filters":[],"range":null,"chart":"table"}')
+Check 'report: tagged group field excludes 1 record' ($tagged.Code -eq 200 -and $tagged.Data.excludedTagged -eq 1) "status $($tagged.Code), excluded $($tagged.Data.excludedTagged)"
+
+$def = '{"api":"' + $slug + '","measure":{"op":"count"},"groupBy":null,"filters":[],"range":null,"chart":"number"}'
+$saved = Call 'Post' "$core/api/reports" ('{"name":"smoke report","definition":' + $def + '}')
+Check 'report: save returns 201' ($saved.Code -eq 201) "status $($saved.Code)"
+$listedReports = @((Call 'Get' "$core/api/reports" $null).Data.reports | Where-Object { $_.id -eq $saved.Data.id })
+Check 'report: saved report is listed' ($listedReports.Count -eq 1) "listed $($listedReports.Count)"
+if ($saved.Code -eq 201) {
+  Expect 'delete report' 204 "$core/api/reports/$($saved.Data.id)" $admin '' 'Delete'
+}
 
 $edit = '{"name":"Sales smoke test","fields":[' +
   '{"name":"orderId","type":"string","required":true,"reportable":true},' +
