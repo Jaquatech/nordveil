@@ -1,0 +1,91 @@
+/* Nordveil UI design system. Same identity as the landing page. Use these classes; add little else.
+   Layout:  .shell > aside.side + main.main        .side: a.brand, nav.nav > a (.on = current), .side-foot
+   Page:    header.page-head > div(h1, p.sub) + div.actions
+   Surface: section.panel > .panel-head(h2, .actions) + content.   .split = content + 360px side column
+   Form:    label.field > span + input|select ; .row ; p.error (role=alert) ; p.hint
+   Buttons: button.btn (primary) ; .btn.quiet ; .btn.small ; .linkbtn
+   Data:    div.scroll > table ; .badge, .badge.live, .badge.draft, .badge.tag ; .mono ; .empty
+   Toggle:  label.toggle > input[type=checkbox] + span (aria-label on the input)
+   Code:    pre.code ; Secret shown once: .secret > code + button
+   Login:   main.login > form.login-card */
+@font-face{font-family:Newsreader;src:url(/fonts/Newsreader.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:Figtree;src:url(/fonts/Figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
+:root{--ink:#0b1d45;--slate:#4a5a7f;--blue:#2563d9;--blue-dark:#1b4fb5;--aurora:#6fd6ad;--frost:#f4f8fd;--ice:#e8f0fd;--line:#dbe5f2;--red:#a3283c;--serif:Newsreader,Georgia,serif}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 .975rem/1.55 Figtree,system-ui,sans-serif;color:var(--slate);background:var(--frost)}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+h1,h2{font-family:var(--serif);color:var(--ink);font-weight:500;letter-spacing:-.015em;line-height:1.15}
+h1{font-size:2.5rem}h2{font-size:1.4rem}
+b,strong,th{color:var(--ink);font-weight:650}
+
+.shell{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100vh}
+.side{background:#fff;border-right:1px solid var(--line);padding:1.4rem 1rem;display:flex;flex-direction:column;gap:2rem;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:.6rem;font:500 1.65rem/1 var(--serif);color:var(--ink);text-decoration:none}
+.brand img{width:34px;height:34px}
+.nav{display:grid;gap:.25rem}
+.nav a{padding:.6rem .85rem;border-radius:10px;color:var(--ink);text-decoration:none}
+.nav a:hover{background:var(--frost)}
+.nav a.on{background:var(--ice);color:var(--blue);font-weight:650}
+.side-foot{margin-top:auto;display:grid;gap:.4rem;border-top:1px solid var(--line);padding-top:1rem;justify-items:start}
+.main{padding:2.2rem clamp(1.2rem,3vw,3rem) 4rem;display:grid;gap:1.4rem;align-content:start;max-width:1240px;width:100%}
+
+.page-head{display:flex;flex-wrap:wrap;gap:1rem;align-items:end;justify-content:space-between}
+.page-head h1::after{content:"";display:block;width:64px;height:4px;margin-top:.7rem;background:linear-gradient(90deg,var(--blue),var(--aurora))}
+.sub{margin-top:.6rem}
+.actions{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:1.3rem 1.4rem;display:grid;gap:1rem;min-width:0}
+.panel-head{display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:1.4rem;align-items:start}
+
+.field{display:grid;gap:.3rem;min-width:0}
+.field>span{color:var(--ink);font-weight:600;font-size:.9rem}
+input:not([type=checkbox]),select{font:inherit;color:var(--ink);background:#fff;border:1px solid #bccbe3;border-radius:10px;padding:.55rem .75rem;width:100%;min-width:0}
+.row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end}
+.row>.field{flex:1 1 200px}
+.hint{font-size:.88rem}
+.error{color:var(--red);background:#fdeef0;border-radius:10px;padding:.55rem .8rem}
+
+.btn{font:inherit;font-weight:600;cursor:pointer;background:var(--blue);color:#fff;border:1px solid var(--blue);border-radius:99px;padding:.6rem 1.3rem}
+.btn:hover{background:var(--blue-dark)}
+.btn.quiet{background:#fff;color:var(--ink);border-color:#bccbe3}
+.btn.quiet:hover{border-color:var(--blue);background:var(--frost)}
+.btn.small{padding:.3rem .85rem;font-size:.88rem}
+.btn:disabled{opacity:.55;cursor:default}
+.linkbtn{font:inherit;background:none;border:0;color:var(--blue);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--line);white-space:nowrap}
+th{background:var(--frost);font-size:.85rem}
+tbody tr:hover{background:#f9fbff}
+.badge{display:inline-block;border-radius:99px;padding:.1rem .65rem;font-size:.8rem;font-weight:650;background:var(--ice);color:var(--blue)}
+.badge.live{background:#ddf5ea;color:#12684a}
+.badge.draft{background:#eef1f6;color:var(--slate)}
+.badge.tag{background:#fff1d6;color:#7a5200}
+.mono,pre.code,.secret code{font-family:ui-monospace,Consolas,monospace;font-size:.84rem}
+.empty{padding:2.2rem 1rem;text-align:center;border:1px dashed #bccbe3;border-radius:12px;display:grid;gap:.8rem;justify-items:center}
+
+.toggle{display:inline-flex;cursor:pointer;position:relative}
+.toggle input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.toggle span{width:38px;height:22px;border-radius:99px;background:#bfc9d9;position:relative;transition:background .15s}
+.toggle span::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px;transition:left .15s}
+.toggle input:checked+span{background:var(--blue)}
+.toggle input:checked+span::after{left:18px}
+.toggle input:focus-visible+span{outline:3px solid var(--blue);outline-offset:2px}
+
+pre.code{background:var(--ink);color:#e4edff;border-radius:12px;padding:1rem;overflow-x:auto;line-height:1.7}
+.secret{display:flex;flex-wrap:wrap;gap:.7rem;align-items:center;background:#e9f8f1;border:1px solid var(--aurora);border-radius:12px;padding:.8rem 1rem}
+.secret code{color:var(--ink);overflow-wrap:anywhere;flex:1 1 260px}
+
+.login{min-height:100vh;display:grid;place-items:center start;padding:2rem clamp(1.2rem,10vw,10rem);background:var(--frost) url(/img/north.webp) center bottom/cover no-repeat}
+.login-card{background:rgb(255 255 255/.94);border:1px solid #fff;border-radius:20px;padding:2.2rem;width:min(400px,100%);display:grid;gap:1rem;box-shadow:0 40px 70px -40px rgb(11 29 69/.55)}
+.login-card h1{font-size:2.1rem}
+
+@media (max-width:980px){.split{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:720px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:1rem}
+  .side-foot{margin:0 0 0 auto;border:0;padding:0}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
