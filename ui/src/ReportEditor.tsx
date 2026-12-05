@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Api, type MeasureOp, type SavedReport } from "./api";
 import { ErrorText, go } from "./common";
 import { ReportControls } from "./ReportControls";
-import { ReportPreview, type PreviewView } from "./ReportPreview";
+import type { PreviewView } from "./ReportOutput";
+import { ReportPreview } from "./ReportPreview";
 import {
   buildDef,
   effectiveChart,

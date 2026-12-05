@@ -119,7 +119,36 @@ export const api = {
   deleteReport: (id: number) => request<void>("DELETE", `/api/reports/${id}`),
   runReport: (definition: ReportDef, signal?: AbortSignal) =>
     request<ReportResult>("POST", "/api/reports/query", definition, signal),
+  async listDashboards(): Promise<SavedDashboard[]> {
+    return (await request<{ dashboards: SavedDashboard[] }>("GET", "/api/dashboards")).dashboards;
+  },
+  getDashboard: (id: number) => request<SavedDashboard>("GET", `/api/dashboards/${id}`),
+  createDashboard: (name: string, definition: DashboardDef) =>
+    request<SavedDashboard>("POST", "/api/dashboards", { name, definition }),
+  updateDashboard: (id: number, name: string, definition: DashboardDef) =>
+    request<SavedDashboard>("PUT", `/api/dashboards/${id}`, { name, definition }),
+  deleteDashboard: (id: number) => request<void>("DELETE", `/api/dashboards/${id}`),
 };
+
+// Dashboards. The shapes follow core/dashboards.go.
+export type TileWidth = "half" | "full";
+
+export interface DashboardTile {
+  reportId: number;
+  width: TileWidth;
+}
+
+export interface DashboardDef {
+  refreshSeconds: number; // 0 is off
+  tiles: DashboardTile[];
+}
+
+export interface SavedDashboard {
+  id: number;
+  name: string;
+  definition: DashboardDef;
+  updatedAt: string;
+}
 
 // Reports. The shapes follow core/report_query.go and core/reports.go.
 export type MeasureOp = "count" | "sum" | "avg" | "min" | "max";
