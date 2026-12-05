@@ -1,4 +1,4 @@
-import type { Field, FieldType } from "./api";
+import type { Field, FieldType, MeasureOp } from "./api";
 
 const samples: Record<FieldType, unknown> = {
   string: "text",
@@ -89,7 +89,50 @@ export function fieldDisplay(field: Field, value: unknown): { text: string; titl
     const text = roundDecimal(value, field.decimals ?? 2);
     return Number(text) === value ? { text } : { text, title: String(value) };
   }
+  if (field.type === "datetime" && typeof value === "string") {
+    const text = formatReceived(value);
+    return text === value ? { text } : { text, title: value };
+  }
   return { text: displayValue(value) };
+}
+
+// decimalMark is the decimal separator of the user's locale.
+function decimalMark(): string {
+  return new Intl.NumberFormat().formatToParts(1.1).find((p) => p.type === "decimal")?.value ?? ".";
+}
+
+// groupDigits adds the locale's thousands separators to the whole part of a plain decimal text. It is exact
+// for any length, because it works on the digits and not on a float.
+function groupDigits(text: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!m) return text;
+  const [, sign, whole, frac] = m;
+  return sign + BigInt(whole).toLocaleString() + (frac === undefined ? "" : decimalMark() + frac);
+}
+
+// formatNumberText shows a number text with thousands separators. With decimals it keeps exactly that many places,
+// rounded per value. Without, it keeps at most maxDigits places and drops trailing zeros.
+export function formatNumberText(text: string, decimals: number | null, maxDigits: number): string {
+  if (!Number.isFinite(Number(text))) return text;
+  let shown = roundDecimal(Number(text), decimals ?? maxDigits);
+  if (decimals === null && shown.includes(".")) shown = shown.replace(/0+$/, "").replace(/\.$/, "");
+  return groupDigits(shown);
+}
+
+// formatValue shows an aggregate: null is "-". Counts have no places, averages at most 2, other numbers at most 6,
+// and a decimal measure keeps its decimals.
+export function formatValue(value: string | null, op: MeasureOp, decimals: number | null): string {
+  if (value === null) return "-";
+  const maxDigits = op === "count" ? 0 : op === "avg" ? 2 : 6;
+  return formatNumberText(value, decimals, maxDigits);
+}
+
+// formatKey shows a group key. An empty key is "(empty)"; a number key is shown like a number.
+export function formatKey(key: string, field: Field): string {
+  if (key === "") return "(empty)";
+  if (field.type === "decimal") return formatNumberText(key, field.decimals ?? 2, 6);
+  if (field.type === "number" || field.type === "integer") return formatNumberText(key, null, 6);
+  return key;
 }
 
 // psQuote escapes text for a PowerShell single-quoted string.

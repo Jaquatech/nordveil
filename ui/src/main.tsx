@@ -5,6 +5,8 @@ import { ApiBuilder, ApiEdit } from "./ApiBuilder";
 import { ApiDetail } from "./ApiDetail";
 import { ApisPage } from "./ApisPage";
 import { Login } from "./Login";
+import { ReportEditor } from "./ReportEditor";
+import { ReportsPage } from "./ReportsPage";
 import { Shell } from "./Shell";
 import "./styles.css";
 
@@ -14,7 +16,10 @@ type Route =
   | { page: "list" }
   | { page: "new" }
   | { page: "edit"; slug: string }
-  | { page: "detail"; slug: string };
+  | { page: "detail"; slug: string }
+  | { page: "reports" }
+  | { page: "report-new" }
+  | { page: "report"; id: number };
 
 function safeDecode(text: string): string {
   try {
@@ -24,8 +29,16 @@ function safeDecode(text: string): string {
   }
 }
 
-// parseRoute reads #/apis, #/apis/new, #/apis/{slug}/edit and #/apis/{slug}. Any other hash shows the list.
+// parseRoute reads #/apis, #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, and #/reports, #/reports/new and
+// #/reports/{id}. Any other hash shows the APIs list.
 export function parseRoute(hash: string): Route {
+  const r = /^#\/reports(?:\/(.+))?$/.exec(hash);
+  if (r) {
+    if (r[1] === undefined) return { page: "reports" };
+    if (r[1] === "new") return { page: "report-new" };
+    if (/^\d+$/.test(r[1])) return { page: "report", id: Number(r[1]) };
+    return { page: "reports" };
+  }
   const m = /^#\/apis(?:\/(.+))?$/.exec(hash);
   if (!m || m[1] === undefined) return { page: "list" };
   if (m[1] === "new") return { page: "new" };
@@ -79,11 +92,18 @@ function App() {
     return <Login onSignedIn={(username) => setAuth({ status: "in", username })} />;
   }
   return (
-    <Shell username={auth.username} onSignedOut={() => setAuth({ status: "out" })}>
+    <Shell
+      username={auth.username}
+      section={route.page === "reports" || route.page.startsWith("report") ? "reports" : "apis"}
+      onSignedOut={() => setAuth({ status: "out" })}
+    >
       {route.page === "list" && <ApisPage />}
       {route.page === "new" && <ApiBuilder />}
       {route.page === "edit" && <ApiEdit key={route.slug} slug={route.slug} />}
       {route.page === "detail" && <ApiDetail key={route.slug} slug={route.slug} />}
+      {route.page === "reports" && <ReportsPage />}
+      {route.page === "report-new" && <ReportEditor key="new" id={null} />}
+      {route.page === "report" && <ReportEditor key={route.id} id={route.id} />}
     </Shell>
   );
 }
