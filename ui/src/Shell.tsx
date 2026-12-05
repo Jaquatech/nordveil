@@ -1,0 +1,53 @@
+import { useState, type ReactNode } from "react";
+import { api, errorText } from "./api";
+import { ErrorText } from "./common";
+
+// Shell is the signed-in frame: sidebar with the navigation and the account, and the page.
+export function Shell({
+  username,
+  onSignedOut,
+  children,
+}: {
+  username: string;
+  onSignedOut: () => void;
+  children: ReactNode;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function signOut() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.logout();
+      onSignedOut();
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="shell">
+      <aside className="side">
+        <a className="brand" href="#/apis">
+          <img src="/favicon.svg" alt="" />
+          Nordveil
+        </a>
+        <nav className="nav">
+          <a href="#/apis" className="on" aria-current="page">
+            APIs
+          </a>
+        </nav>
+        <div className="side-foot">
+          <span>{username}</span>
+          <button className="btn quiet small" onClick={signOut} disabled={busy}>
+            Sign out
+          </button>
+          <ErrorText message={error} />
+        </div>
+      </aside>
+      <main className="main">{children}</main>
+    </div>
+  );
+}

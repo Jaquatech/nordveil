@@ -19,9 +19,13 @@ powershell -ExecutionPolicy Bypass -File scripts\smoke.ps1
 
 Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volumes).
 
+## Use the admin UI
+
+Open http://localhost:6100 and sign in with `ADMIN_USER` and `ADMIN_PASSWORD` from `deploy\.env`. Create an API, release it, create a client token, and watch records arrive.
+
 ## Sign in to core
 
-The first administrator is created at startup, while the database has no users, from `ADMIN_USER` (`admin`) and `ADMIN_PASSWORD` in `deploy\.env`. Sign in with that password:
+The first administrator is created at startup, while the database has no users, from `ADMIN_USER` (`admin`) and `ADMIN_PASSWORD` in `deploy\.env`. The UI above uses the same account. To sign in with curl:
 
 1. Save the body as `login.json`: `{"username":"admin","password":"<ADMIN_PASSWORD from deploy\.env>"}`
 2. Run `curl.exe -c nv.txt -H "X-Nordveil: 1" -H "Content-Type: application/json" --data-binary @login.json http://127.0.0.1:6100/api/auth/login`

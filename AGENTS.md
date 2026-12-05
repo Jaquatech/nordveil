@@ -6,7 +6,8 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 | Path | What |
 |---|---|
 | `agent/` | Ingest gateway. `gateway.go`: `POST /v1/ingest/{slug}`, `GET /healthz` (`{"status":"ok","apis":N}`); `main.go`: release polling, storage |
-| `core/` | Management API (`server.go`). `auth.go`: sign-in, sessions, admin guard, first admin; `auth_postgres.go`: user and session storage. `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
+| `core/` | Management API (`server.go`). `auth.go`: sign-in, sessions, admin guard, first admin; `auth_postgres.go`: user and session storage. `ui.go`: serves the built UI at `/` from `UI_DIR` (default `/ui`). `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
+| `ui/` | Admin UI (React + TypeScript, Vite). `src/main.tsx`: app root (session, hash routes `#/apis`, `#/apis/new`, `#/apis/{slug}`); `src/api.ts`: JSON client; `Login`, `Shell`, `ApisPage`, `ApiBuilder`, `ApiDetail`, `Records`. Design system: `src/styles.css`. Built by `npm --prefix ui run build` and copied into the core image at `/ui` |
 | `internal/schema` | Field types, schema checks, record validation |
 | `internal/tags` | Anonymization placeholder detection (`<EMAIL_1>`) |
 | `internal/release` | What core publishes to the agent; token hashing |
@@ -15,9 +16,8 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 | `deploy/docker-compose.yml` | postgres, clickhouse, core (127.0.0.1:6100), agent (127.0.0.1:6101) |
 | `scripts/` | `dev-init.ps1` (local secrets), `smoke.ps1` (end-to-end check) |
 
-UI (React + TypeScript) is not started.
-
 ## Behaviour
+- core serves the built UI at `GET /` from `UI_DIR`. An existing file is served; any other GET outside `/api/` and `/internal/` gets `index.html`. Unknown `/api/...` is a JSON 404. Responses carry a CSP and `nosniff`. `/assets/` is cached immutably; `index.html` is `no-cache`. A missing directory makes `/` a 404.
 - Only required fields are validated (present, right type; a placeholder is accepted). Extra fields are stored.
 - A batch is stored whole or not at all. Limits: 10 MB, 10000 records.
 - Client tokens: `Authorization: Bearer nv_...` or `X-Api-Token`. Only SHA-256 hashes are stored.
