@@ -44,7 +44,13 @@ func main() {
 		log.Fatalf("clickhouse setup failed: %v", err)
 	}
 
-	server := &Server{db: db, ch: ch,
-		adminToken: web.MustEnv("ADMIN_TOKEN"), internalToken: web.MustEnv("INTERNAL_TOKEN")}
+	auth := pgAuth{db: db}
+	if err := bootstrapAdmin(setup, auth, os.Getenv("ADMIN_USER"), os.Getenv("ADMIN_PASSWORD")); err != nil {
+		log.Fatalf("admin user setup failed: %v", err)
+	}
+
+	server := &Server{db: db, ch: ch, auth: auth,
+		adminToken: web.MustEnv("ADMIN_TOKEN"), internalToken: web.MustEnv("INTERNAL_TOKEN"),
+		cookieSecure: os.Getenv("COOKIE_SECURE") == "true"}
 	log.Fatal(web.Serve(":8080", server.Routes()))
 }

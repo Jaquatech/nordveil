@@ -33,10 +33,15 @@ func Bearer(r *http.Request) string {
 	return strings.TrimSpace(token)
 }
 
+// HasBearer reports whether the request carries the expected bearer token. An empty expected token never matches.
+func HasBearer(r *http.Request, expected string) bool {
+	return expected != "" && subtle.ConstantTimeCompare([]byte(Bearer(r)), []byte(expected)) == 1
+}
+
 // RequireToken lets a request through only with the expected bearer token.
 func RequireToken(expected string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if expected == "" || subtle.ConstantTimeCompare([]byte(Bearer(r)), []byte(expected)) != 1 {
+		if !HasBearer(r, expected) {
 			Error(w, http.StatusUnauthorized, "unauthorized")
 			return
 		}

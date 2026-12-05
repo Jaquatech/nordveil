@@ -19,4 +19,18 @@ powershell -ExecutionPolicy Bypass -File scripts\smoke.ps1
 
 Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volumes).
 
+## Sign in to core
+
+The first administrator is created at startup, while the database has no users, from `ADMIN_USER` (`admin`) and `ADMIN_PASSWORD` in `deploy\.env`. Sign in with that password:
+
+1. Save the body as `login.json`: `{"username":"admin","password":"<ADMIN_PASSWORD from deploy\.env>"}`
+2. Run `curl.exe -c nv.txt -H "X-Nordveil: 1" -H "Content-Type: application/json" --data-binary @login.json http://127.0.0.1:6100/api/auth/login`
+3. Call admin routes with the saved cookie: `curl.exe -b nv.txt http://127.0.0.1:6100/api/apis`
+
+Delete `login.json` and `nv.txt` when you are done. Sessions last 12 hours. `POST /api/auth/logout` ends one.
+
+- `ADMIN_PASSWORD` is used only when no user exists yet. Changing it later does nothing, and there is no password change yet.
+- After editing `deploy\.env`, run `docker compose -f deploy\docker-compose.yml up -d` to apply it.
+- Set `COOKIE_SECURE=true` only when core is served over HTTPS.
+
 Code map and rules: [AGENTS.md](AGENTS.md).
