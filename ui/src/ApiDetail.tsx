@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { api, errorText, type ClientToken, type Field } from "./api";
+import { fieldType } from "./format";
 import { ErrorText, StatusBadge, go, useApi } from "./common";
 import { exampleRecord, formatReceived, psQuote } from "./format";
 import { RecordsPanel } from "./Records";
@@ -103,7 +104,7 @@ function FieldsPanel({ fields }: { fields: Field[] }) {
             {fields.map((f) => (
               <tr key={f.name}>
                 <td className="mono">{f.name}</td>
-                <td>{f.type}</td>
+                <td>{fieldType(f)}</td>
                 <td>{yesNo(f.required)}</td>
                 <td>{yesNo(f.reportable)}</td>
               </tr>

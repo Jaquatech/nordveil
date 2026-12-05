@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type Field, type StoredRecord } from "./api";
 import { ErrorText } from "./common";
-import { displayValue, formatReceived } from "./format";
+import { fieldDisplay, formatReceived } from "./format";
 
 const PAGE_SIZE = 50;
 const INTERVAL_MS = 3000;
@@ -80,17 +80,20 @@ export function RecordsPanel({ slug, fields }: { slug: string; fields: Field[] }
                 return (
                   <tr key={r.id}>
                     <td>{formatReceived(r.receivedAt)}</td>
-                    {declared.map((n) => (
-                      <td key={n} className="wrap">
-                        {displayValue(r.data[n])}
-                        {tagged.has(n) && (
-                          <>
-                            {" "}
-                            <span className="badge tag">anonymized</span>
-                          </>
-                        )}
-                      </td>
-                    ))}
+                    {fields.map((f) => {
+                      const shown = fieldDisplay(f, r.data[f.name]);
+                      return (
+                        <td key={f.name} className="wrap" title={shown.title}>
+                          {shown.text}
+                          {tagged.has(f.name) && (
+                            <>
+                              {" "}
+                              <span className="badge tag">anonymized</span>
+                            </>
+                          )}
+                        </td>
+                      );
+                    })}
                     <td className="wrap mono">
                       {other.length > 0 ? JSON.stringify(otherValues) : ""}
                       {other.some((k) => tagged.has(k)) && (

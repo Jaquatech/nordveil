@@ -19,6 +19,7 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 ## Behaviour
 - core serves the built UI at `GET /` from `UI_DIR`. An existing file is served; any other GET outside `/api/` and `/internal/` gets `index.html`. Unknown `/api/...` is a JSON 404. Responses carry a CSP and `nosniff`. `/assets/` is cached immutably; `index.html` is `no-cache`. A missing directory makes `/` a 404.
 - Only required fields are validated (present, right type; a placeholder is accepted). Extra fields are stored.
+- Type `decimal` takes the same values as `number`, with `decimals` 0 to 6 (default 2; other types reject `decimals`). Extra decimals are never a reason to reject, and the stored value is kept exactly as sent. Rounding to `decimals` happens where values are shown (UI incoming records, `title` keeps the original) and must happen per value before summing in reports.
 - A batch is stored whole or not at all. Limits: 10 MB, 10000 records.
 - Client tokens: `Authorization: Bearer nv_...` or `X-Api-Token`. Only SHA-256 hashes are stored.
 - The agent reads releases from core every 5 s and keeps the last known set if core is down.
