@@ -53,11 +53,18 @@ func (g *Gateway) Load(apis []release.API) {
 	g.mu.Unlock()
 }
 
+// count returns how many APIs are in the current release set.
+func (g *Gateway) count() int {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
+	return len(g.apis)
+}
+
 // Routes is the public HTTP surface.
 func (g *Gateway) Routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		web.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		web.JSON(w, http.StatusOK, map[string]any{"status": "ok", "apis": g.count()})
 	})
 	mux.HandleFunc("POST /v1/ingest/{slug}", g.ingest)
 	return mux

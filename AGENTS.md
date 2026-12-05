@@ -5,7 +5,7 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 ## Map
 | Path | What |
 |---|---|
-| `agent/` | Ingest gateway. `gateway.go`: `POST /v1/ingest/{slug}`; `main.go`: release polling, storage |
+| `agent/` | Ingest gateway. `gateway.go`: `POST /v1/ingest/{slug}`, `GET /healthz` (`{"status":"ok","apis":N}`); `main.go`: release polling, storage |
 | `core/` | Management API (`server.go`). `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
 | `internal/schema` | Field types, schema checks, record validation |
 | `internal/tags` | Anonymization placeholder detection (`<EMAIL_1>`) |
