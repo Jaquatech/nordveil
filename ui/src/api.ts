@@ -1,13 +1,14 @@
 // Client for core's JSON API. Same origin: the session cookie is set and sent by the browser, never read here.
 // Nothing is kept in storage. Passwords and tokens exist only in component state.
 
-export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime";
+export type FieldType = "string" | "number" | "integer" | "boolean" | "datetime" | "decimal";
 
 export interface Field {
   name: string;
   type: FieldType;
   required: boolean;
   reportable: boolean;
+  decimals?: number; // decimal fields only: 0 to 6
 }
 
 export interface Api {

@@ -3,7 +3,9 @@ import { api, errorText, type Api, type FieldType } from "./api";
 import { ErrorText, Toggle, go, useApi } from "./common";
 import { exampleRecord, sanitizeSlug, slugify } from "./format";
 
-const TYPES: FieldType[] = ["string", "number", "integer", "boolean", "datetime"];
+const TYPES: FieldType[] = ["string", "number", "integer", "boolean", "datetime", "decimal"];
+const DECIMALS = [0, 1, 2, 3, 4, 5, 6];
+const DEFAULT_DECIMALS = 2;
 
 interface Row {
   id: number;
@@ -11,6 +13,7 @@ interface Row {
   type: FieldType;
   required: boolean;
   reportable: boolean;
+  decimals?: number; // only while type is decimal
 }
 
 // ApiBuilder creates an API, or edits one when initial is given. Editing keeps the slug fixed.
@@ -23,7 +26,14 @@ export function ApiBuilder({ initial }: { initial?: Api }) {
   const nextId = useRef(initial ? initial.fields.length + 1 : 2);
   const [rows, setRows] = useState<Row[]>(() =>
     initial
-      ? initial.fields.map((f, i) => ({ id: i + 1, name: f.name, type: f.type, required: f.required, reportable: f.reportable }))
+      ? initial.fields.map((f, i) => ({
+          id: i + 1,
+          name: f.name,
+          type: f.type,
+          required: f.required,
+          reportable: f.reportable,
+          decimals: f.decimals,
+        }))
       : [{ id: 1, name: "", type: "string", required: false, reportable: true }],
   );
   const [busy, setBusy] = useState(false);
@@ -36,6 +46,11 @@ export function ApiBuilder({ initial }: { initial?: Api }) {
 
   function updateRow(id: number, patch: Partial<Row>) {
     setRows((current) => current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  }
+
+  // changeType keeps a decimals value only for decimal fields; other types drop it.
+  function changeType(id: number, type: FieldType) {
+    updateRow(id, { type, decimals: type === "decimal" ? DEFAULT_DECIMALS : undefined });
   }
 
   function addRow() {
@@ -58,6 +73,7 @@ export function ApiBuilder({ initial }: { initial?: Api }) {
         type: r.type,
         required: r.required,
         reportable: r.reportable,
+        ...(r.type === "decimal" ? { decimals: r.decimals ?? DEFAULT_DECIMALS } : {}),
       })),
     };
     try {
@@ -128,9 +144,10 @@ export function ApiBuilder({ initial }: { initial?: Api }) {
                     </td>
                     <td>
                       <select
+                        className="type-select"
                         aria-label={`Type ${i + 1}`}
                         value={r.type}
-                        onChange={(e) => updateRow(r.id, { type: e.target.value as FieldType })}
+                        onChange={(e) => changeType(r.id, e.target.value as FieldType)}
                       >
                         {TYPES.map((t) => (
                           <option key={t} value={t}>
@@ -138,6 +155,23 @@ export function ApiBuilder({ initial }: { initial?: Api }) {
                           </option>
                         ))}
                       </select>
+                      {r.type === "decimal" && (
+                        <>
+                          {" "}
+                          <select
+                            className="decimals-select"
+                            aria-label={`Decimals ${i + 1}`}
+                            value={r.decimals ?? DEFAULT_DECIMALS}
+                            onChange={(e) => updateRow(r.id, { decimals: Number(e.target.value) })}
+                          >
+                            {DECIMALS.map((d) => (
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
+                            ))}
+                          </select>
+                        </>
+                      )}
                     </td>
                     <td>
                       <Toggle

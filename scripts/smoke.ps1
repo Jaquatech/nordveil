@@ -17,7 +17,7 @@ function Expect($name, $status, $uri, $headers, $body, $method = 'Post') {
 
 $api = '{"slug":"' + $slug + '","name":"Sales smoke test","fields":[' +
   '{"name":"orderId","type":"string","required":true,"reportable":true},' +
-  '{"name":"amount","type":"number","required":true,"reportable":true},' +
+  '{"name":"amount","type":"decimal","decimals":2,"required":true,"reportable":true},' +
   '{"name":"customerEmail","type":"string","required":false,"reportable":true}]}'
 Expect 'create API' 201 "$core/api/apis" $admin $api
 Expect 'release API' 200 "$core/api/apis/$slug/release" $admin ''
@@ -26,7 +26,7 @@ $client = @{ Authorization = "Bearer $token" }
 Start-Sleep 7   # the agent reads releases every 5 s
 
 $ingest = "$agent/v1/ingest/$slug"
-Expect 'single record' 202 $ingest $client '{"orderId":"A-1","amount":186.7,"customerEmail":"<EMAIL_1>","campaign":"winter"}'
+Expect 'single record' 202 $ingest $client '{"orderId":"A-1","amount":186.705,"customerEmail":"<EMAIL_1>","campaign":"winter"}'
 Expect 'batch of two' 202 $ingest $client '[{"orderId":"A-2","amount":10},{"orderId":"A-3","amount":20,"office":"Oulu"}]'
 Expect 'missing required field' 400 $ingest $client '{"orderId":"A-4"}'
 Expect 'wrong token' 401 $ingest @{ Authorization = 'Bearer wrong' } '{"orderId":"A-5","amount":1}'
@@ -36,9 +36,14 @@ $tagged = @($records | Where-Object { $_.taggedFields -contains 'customerEmail' 
 if (@($records).Count -eq 3 -and $tagged -eq 1) { 'ok    3 records stored, 1 with a tagged field' }
 else { "FAIL  stored $(@($records).Count) records, $tagged tagged"; $failed++ }
 
+# A decimal keeps the extra digit: 186.705 has more decimals than the field declares, and it is stored as sent.
+$first = @($records | Where-Object { $_.data.orderId -eq 'A-1' })
+if ($first.Count -eq 1 -and [double]$first[0].data.amount -eq 186.705) { 'ok    decimal stored as sent (186.705)' }
+else { 'FAIL  decimal value not stored as sent'; $failed++ }
+
 $edit = '{"name":"Sales smoke test","fields":[' +
   '{"name":"orderId","type":"string","required":true,"reportable":true},' +
-  '{"name":"amount","type":"number","required":true,"reportable":true},' +
+  '{"name":"amount","type":"decimal","decimals":2,"required":true,"reportable":true},' +
   '{"name":"customerEmail","type":"string","required":false,"reportable":true},' +
   '{"name":"notes","type":"string","required":false,"reportable":true}]}'
 Expect 'edit API' 200 "$core/api/apis/$slug" $admin $edit 'Put'

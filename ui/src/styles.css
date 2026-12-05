@@ -41,6 +41,8 @@ b,strong,th{color:var(--ink);font-weight:650}
 .field{display:grid;gap:.3rem;min-width:0}
 .field>span{color:var(--ink);font-weight:600;font-size:.9rem}
 input:not([type=checkbox]),select{font:inherit;color:var(--ink);background:#fff;border:1px solid #bccbe3;border-radius:10px;padding:.55rem .75rem;width:100%;min-width:0}
+select.type-select{width:auto;min-width:9.5rem}
+select.decimals-select{width:auto;min-width:4.5rem}
 .row{display:flex;flex-wrap:wrap;gap:.8rem;align-items:end}
 .row>.field{flex:1 1 200px}
 .hint{font-size:.88rem}

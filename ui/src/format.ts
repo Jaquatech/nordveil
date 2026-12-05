@@ -1,4 +1,4 @@
-import type { FieldType } from "./api";
+import type { Field, FieldType } from "./api";
 
 const samples: Record<FieldType, unknown> = {
   string: "text",
@@ -6,7 +6,13 @@ const samples: Record<FieldType, unknown> = {
   integer: 42,
   boolean: true,
   datetime: "2026-01-31T12:00:00Z",
+  decimal: 12.5,
 };
+
+// fieldType is the type as the field table shows it, such as "decimal (2)".
+export function fieldType(f: Field): string {
+  return f.type === "decimal" ? `decimal (${f.decimals ?? 2})` : f.type;
+}
 
 // exampleRecord returns one record with a sample value for each named field.
 export function exampleRecord(fields: { name: string; type: FieldType }[]): Record<string, unknown> {
@@ -45,6 +51,45 @@ export function displayValue(value: unknown): string {
   if (value === undefined) return "";
   if (typeof value === "string") return value;
   return JSON.stringify(value);
+}
+
+// addOne adds one unit in the last place to a string of decimal digits.
+function addOne(digits: string): string {
+  const out = digits.split("");
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i] !== "9") {
+      out[i] = String(Number(out[i]) + 1);
+      return out.join("");
+    }
+    out[i] = "0";
+  }
+  return "1" + out.join("");
+}
+
+// roundDecimal shows a number with exactly decimals digits after the point, rounding half away from zero.
+// It works on the digits of String(value), so 1.005 becomes 1.01. Exponent-form numbers are returned as they are.
+export function roundDecimal(value: number, decimals: number): string {
+  const text = String(value);
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!m) return text;
+  const [, sign, whole, frac = ""] = m;
+  if (frac.length <= decimals) {
+    return sign + whole + (decimals > 0 ? "." + frac.padEnd(decimals, "0") : "");
+  }
+  let digits = whole + frac.slice(0, decimals);
+  if (frac[decimals] >= "5") digits = addOne(digits);
+  const point = digits.length - decimals;
+  const shown = digits.slice(0, point) + (decimals > 0 ? "." + digits.slice(point) : "");
+  return /[1-9]/.test(digits) ? sign + shown : shown;
+}
+
+// fieldDisplay is the text for a value in a field, and the original text when the shown text differs in value.
+export function fieldDisplay(field: Field, value: unknown): { text: string; title?: string } {
+  if (field.type === "decimal" && typeof value === "number") {
+    const text = roundDecimal(value, field.decimals ?? 2);
+    return Number(text) === value ? { text } : { text, title: String(value) };
+  }
+  return { text: displayValue(value) };
 }
 
 // psQuote escapes text for a PowerShell single-quoted string.

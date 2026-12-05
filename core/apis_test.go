@@ -33,6 +33,18 @@ func TestValidateUpdate(t *testing.T) {
 	}
 }
 
+// The create and update paths store the field list that checkDefinition checked, so a decimal field
+// without decimals is stored with the default.
+func TestCheckDefinitionStoresDecimalDefault(t *testing.T) {
+	fields := []schema.Field{{Name: "amount", Type: "decimal", Required: true}}
+	if err := checkDefinition("Sales", fields); err != nil {
+		t.Fatal(err)
+	}
+	if fields[0].Decimals == nil || *fields[0].Decimals != 2 {
+		t.Fatalf("stored decimals %v, want 2", fields[0].Decimals)
+	}
+}
+
 // calls records the order in which fake steps ran.
 type calls struct{ order []string }
 
