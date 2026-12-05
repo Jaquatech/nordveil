@@ -43,6 +43,15 @@ const qualityTotalsQuery = `SELECT count() AS records, countIf(notEmpty(tagged_f
 FROM records WHERE api_slug = {slug:String} AND received_at >= toDateTime64({since:String}, 3, 'UTC')
 FORMAT JSONEachRow`
 
+// qualityPIIQuery counts the values of the window that match a personal data pattern, over every key and
+// without the field list limit: the privacy verdict depends on it. Tagged values are left out.
+const qualityPIIQuery = `SELECT countIf(NOT has(tagged_fields, kv.1) AND (match(kv.2, ` + emailPattern + `)
+OR match(kv.2, ` + personalIDPattern + `) OR match(kv.2, ` + phonePattern + `) OR match(kv.2, ` + ibanPattern + `))) AS hits
+FROM records
+ARRAY JOIN JSONExtractKeysAndValuesRaw(raw) AS kv
+WHERE api_slug = {slug:String} AND received_at >= toDateTime64({since:String}, 3, 'UTC')
+FORMAT JSONEachRow`
+
 // scored is a value the type checks look at: present, not null and not anonymized.
 const scored = `kv.2 != 'null' AND NOT has(tagged_fields, kv.1)`
 
@@ -50,6 +59,7 @@ const scored = `kv.2 != 'null' AND NOT has(tagged_fields, kv.1)`
 // the rest by name; one row more than maxQualityFields tells the caller the list is cut.
 const qualityFieldsQuery = `SELECT kv.1 AS name, count() AS present, countIf(kv.2 = 'null') AS nulls,
 countIf(has(tagged_fields, kv.1)) AS anonymized,
+countIf(` + scored + `) AS checked,
 countIf(` + scored + ` AND toFloat64OrNull(kv.2) IS NULL) AS badNumber,
 countIf(` + scored + ` AND toInt64OrNull(kv.2) IS NULL) AS badInteger,
 countIf(` + scored + ` AND kv.2 NOT IN ('true', 'false')) AS badBoolean,
@@ -73,12 +83,18 @@ type qualityTotals struct {
 	Anonymized int64 `json:"anonymized"`
 }
 
+// qualityPII is the first row of qualityPIIQuery: the values that match a personal data pattern.
+type qualityPII struct {
+	Hits int64 `json:"hits"`
+}
+
 // qualityRow is the counts of one field from qualityFieldsQuery.
 type qualityRow struct {
 	Name          string `json:"name"`
 	Present       int64  `json:"present"`
 	Nulls         int64  `json:"nulls"`
 	Anonymized    int64  `json:"anonymized"`
+	Checked       int64  `json:"checked"`
 	BadNumber     int64  `json:"badNumber"`
 	BadInteger    int64  `json:"badInteger"`
 	BadBoolean    int64  `json:"badBoolean"`
@@ -151,8 +167,10 @@ func percent(part, whole int64) *float64 {
 }
 
 // buildQuality assembles the report from the counts. declared is the released schema; rows are the fields of
-// qualityFieldsQuery, declared first. More rows than maxQualityFields means the list is cut.
-func buildQuality(declared []schema.Field, totals qualityTotals, rows []qualityRow, ranAt time.Time) qualityReport {
+// qualityFieldsQuery, declared first. More rows than maxQualityFields means the list is cut. piiHits is the
+// count of qualityPIIQuery, over every field: it alone decides the privacy verdict.
+func buildQuality(declared []schema.Field, totals qualityTotals, rows []qualityRow, piiHits int64,
+	ranAt time.Time) qualityReport {
 	report := qualityReport{Records: totals.Records, AnonymizedRecords: totals.Anonymized, Privacy: "no data",
 		RanAt: ranAt}
 	byName := make(map[string]qualityRow, len(rows))
@@ -180,9 +198,8 @@ func buildQuality(declared []schema.Field, totals qualityTotals, rows []qualityR
 		fields = append(fields, f)
 		cells += totals.Records
 		nonNull += max(0, r.Present-r.Nulls)
-		c := max(0, r.Present-r.Nulls-r.Anonymized)
-		checked += c
-		valid += c - f.Invalid
+		checked += r.Checked
+		valid += r.Checked - f.Invalid
 	}
 	for _, r := range rows {
 		if !names[r.Name] {
@@ -198,13 +215,10 @@ func buildQuality(declared []schema.Field, totals qualityTotals, rows []qualityR
 	report.Completeness = percent(nonNull, cells)
 	report.Validity = percent(valid, checked)
 
-	// Every row counts toward privacy, including those past the listed fields.
 	if totals.Records > 0 {
 		report.Privacy = "pass"
-		for _, r := range rows {
-			if r.PIIEmail+r.PIIPersonalID+r.PIIPhone+r.PIIIBAN > 0 {
-				report.Privacy = "fail"
-			}
+		if piiHits > 0 {
+			report.Privacy = "fail"
 		}
 	}
 	return report
@@ -287,6 +301,21 @@ func (s *Server) quality(w http.ResponseWriter, r *http.Request) {
 		totals = totalsRows[0]
 	}
 
+	out, err = s.ch.Do(r.Context(), qualityPIIQuery, params, nil)
+	if err != nil {
+		fail(w, "count personal data", err)
+		return
+	}
+	piiRows, err := eachLine[qualityPII](out)
+	if err != nil {
+		fail(w, "parse personal data count", err)
+		return
+	}
+	var pii qualityPII
+	if len(piiRows) > 0 {
+		pii = piiRows[0]
+	}
+
 	params["param_declared"] = declaredArray(declared)
 	out, err = s.ch.Do(r.Context(), qualityFieldsQuery, params, nil)
 	if err != nil {
@@ -298,5 +327,5 @@ func (s *Server) quality(w http.ResponseWriter, r *http.Request) {
 		fail(w, "parse field counts", err)
 		return
 	}
-	web.JSON(w, http.StatusOK, buildQuality(declared, totals, rows, now))
+	web.JSON(w, http.StatusOK, buildQuality(declared, totals, rows, pii.Hits, now))
 }

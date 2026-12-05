@@ -56,8 +56,8 @@ func qualityFixture() ([]schema.Field, qualityTotals, []qualityRow) {
 	}
 	totals := qualityTotals{Records: 4, Anonymized: 2}
 	rows := []qualityRow{
-		{Name: "amount", Present: 3, Nulls: 1, BadNumber: 1},
-		{Name: "name", Present: 4, Anonymized: 2},
+		{Name: "amount", Present: 3, Nulls: 1, Checked: 2, BadNumber: 1},
+		{Name: "name", Present: 4, Anonymized: 2, Checked: 2},
 		{Name: "contact", Present: 1, PIIEmail: 1},
 	}
 	return declared, totals, rows
@@ -65,7 +65,8 @@ func qualityFixture() ([]schema.Field, qualityTotals, []qualityRow) {
 
 func TestBuildQualityScores(t *testing.T) {
 	declared, totals, rows := qualityFixture()
-	got := buildQuality(declared, totals, rows, qualityNow)
+	// One personal data match in the whole window: the privacy verdict is fail.
+	got := buildQuality(declared, totals, rows, 1, qualityNow)
 	// completeness: 6 of 8 declared cells are present and not null. validity: 3 of 4 checked values are valid.
 	if got.Completeness == nil || *got.Completeness != 75 {
 		t.Errorf("completeness = %v, want 75", got.Completeness)
@@ -93,7 +94,7 @@ func TestBuildQualityScores(t *testing.T) {
 
 func TestBuildQualityNoData(t *testing.T) {
 	declared, _, _ := qualityFixture()
-	got := buildQuality(declared, qualityTotals{}, nil, qualityNow)
+	got := buildQuality(declared, qualityTotals{}, nil, 0, qualityNow)
 	if got.Completeness != nil || got.Validity != nil || got.Privacy != "no data" {
 		t.Fatalf("no records: %+v", got)
 	}
@@ -109,7 +110,7 @@ func TestBuildQualityNothingToCheck(t *testing.T) {
 	// Two records, every value null: completeness is 0, and validity has no value to measure.
 	totals := qualityTotals{Records: 2}
 	rows := []qualityRow{{Name: "amount", Present: 2, Nulls: 2}, {Name: "name", Present: 2, Nulls: 2}}
-	got := buildQuality(declared, totals, rows, qualityNow)
+	got := buildQuality(declared, totals, rows, 0, qualityNow)
 	if got.Completeness == nil || *got.Completeness != 0 {
 		t.Errorf("completeness = %v, want 0", got.Completeness)
 	}
@@ -123,7 +124,7 @@ func TestBuildQualityNothingToCheck(t *testing.T) {
 
 func TestBuildQualityDeclaredFieldNeverSeen(t *testing.T) {
 	declared := []schema.Field{{Name: "ghost", Type: "integer", Required: true}}
-	got := buildQuality(declared, qualityTotals{Records: 3}, nil, qualityNow)
+	got := buildQuality(declared, qualityTotals{Records: 3}, nil, 0, qualityNow)
 	f := got.Fields[0]
 	if !f.Declared || f.Present != 0 || f.Missing != 3 || !f.Required || f.Type != "integer" {
 		t.Fatalf("ghost: %+v", f)
@@ -149,17 +150,50 @@ func TestBuildQualityTruncatesToDeclaredFirst(t *testing.T) {
 	for i := 0; i < maxQualityFields; i++ {
 		rows = append(rows, qualityRow{Name: fmt.Sprintf("extra%03d", i), Present: 1})
 	}
-	// The row past the limit carries personal data: privacy counts it even though it is not listed.
-	rows[len(rows)-1].PIIPhone = 1
-	got := buildQuality(declared, qualityTotals{Records: 5}, rows, qualityNow)
+	got := buildQuality(declared, qualityTotals{Records: 5}, rows, 0, qualityNow)
 	if !got.Truncated || len(got.Fields) != maxQualityFields {
 		t.Fatalf("truncated %v, %d fields", got.Truncated, len(got.Fields))
 	}
 	if !got.Fields[0].Declared || got.Fields[0].Name != "amount" {
 		t.Errorf("declared field is not first: %+v", got.Fields[0])
 	}
-	if got.Privacy != "fail" {
-		t.Errorf("privacy = %s, want fail for personal data past the list", got.Privacy)
+}
+
+func TestBuildQualityPrivacyCountsFieldsPastTheList(t *testing.T) {
+	declared := []schema.Field{{Name: "amount", Type: "decimal"}}
+	rows := []qualityRow{{Name: "amount", Present: 5, Checked: 5}}
+	// More field names than the list holds; none of the listed rows carries personal data.
+	for i := 0; i < maxQualityFields+50; i++ {
+		rows = append(rows, qualityRow{Name: fmt.Sprintf("extra%03d", i), Present: 1, Checked: 1})
+	}
+	// The personal data match is in a field past the limit: only the whole-window count sees it.
+	got := buildQuality(declared, qualityTotals{Records: 5}, rows, 1, qualityNow)
+	if !got.Truncated || got.Privacy != "fail" {
+		t.Errorf("truncated %v, privacy %s; want truncated and fail", got.Truncated, got.Privacy)
+	}
+	if clean := buildQuality(declared, qualityTotals{Records: 5}, rows, 0, qualityNow); clean.Privacy != "pass" {
+		t.Errorf("privacy = %s, want pass without a match", clean.Privacy)
+	}
+}
+
+func TestBuildQualityValidityDenominator(t *testing.T) {
+	declared := []schema.Field{{Name: "amount", Type: "decimal", Required: true}}
+	cases := []struct {
+		name string
+		row  qualityRow
+		want float64
+	}{
+		// Four records: one null and tagged, three valid. The null-and-tagged value counts once, not twice.
+		{"null and tagged among valid values", qualityRow{Name: "amount", Present: 4, Nulls: 1, Anonymized: 1, Checked: 3}, 100},
+		// Four records: one null and tagged, two valid, one not a number: 2 of 3 scored values are valid.
+		{"null and tagged next to an invalid value", qualityRow{Name: "amount", Present: 4, Nulls: 1, Anonymized: 1,
+			Checked: 3, BadNumber: 1}, 66.7},
+	}
+	for _, c := range cases {
+		got := buildQuality(declared, qualityTotals{Records: 4, Anonymized: 1}, []qualityRow{c.row}, 0, qualityNow)
+		if got.Validity == nil || *got.Validity != c.want {
+			t.Errorf("%s: validity = %v, want %v", c.name, got.Validity, c.want)
+		}
 	}
 }
 
