@@ -1,34 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { api, errorText, type Api, type Field } from "./api";
-import { ErrorText, StatusBadge, go } from "./common";
-import { exampleRecord, psQuote } from "./format";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { api, errorText, type ClientToken, type Field } from "./api";
+import { ErrorText, StatusBadge, go, useApi } from "./common";
+import { exampleRecord, formatReceived, psQuote } from "./format";
 import { RecordsPanel } from "./Records";
 
-// ApiDetail shows one API: its fields, release, client tokens, how to send data, and the incoming records.
+// ApiDetail shows one API: its fields, release, client tokens, how to send data, the incoming records, and deletion.
 // Leaving the page (or changing the slug) unmounts it, which drops any token shown.
 export function ApiDetail({ slug }: { slug: string }) {
-  const [item, setItem] = useState<Api | null>(null);
-  const [loadError, setLoadError] = useState("");
+  const { item, setItem, loadError } = useApi(slug);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    let current = true;
-    api.listApis().then(
-      (list) => {
-        if (!current) return;
-        const found = list.find((a) => a.slug === slug);
-        if (found) setItem(found);
-        else setLoadError("No API with this slug.");
-      },
-      (err: unknown) => {
-        if (current) setLoadError(errorText(err));
-      },
-    );
-    return () => {
-      current = false;
-    };
-  }, [slug]);
 
   if (!item) {
     return loadError ? (
@@ -43,12 +24,17 @@ export function ApiDetail({ slug }: { slug: string }) {
     );
   }
 
+  // Data is received and reported with the released schema until the next release.
+  const active = item.releasedFields ?? item.fields;
+
   async function release() {
     setBusy(true);
     setError("");
     try {
       const res = await api.release(slug);
-      setItem((prev) => (prev ? { ...prev, schemaVersion: res.schemaVersion } : prev));
+      setItem((prev) =>
+        prev ? { ...prev, schemaVersion: res.schemaVersion, releasedFields: prev.fields, unreleasedChanges: false } : prev,
+      );
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -63,19 +49,34 @@ export function ApiDetail({ slug }: { slug: string }) {
           <h1>{item.name}</h1>
           <p className="sub">
             <span className="mono">{item.slug}</span> <StatusBadge schemaVersion={item.schemaVersion} />
+            {item.unreleasedChanges && (
+              <>
+                {" "}
+                <span className="badge tag">Unreleased changes</span>
+              </>
+            )}
           </p>
         </div>
         <div className="actions">
+          <button className="btn quiet" onClick={() => go(`#/apis/${encodeURIComponent(slug)}/edit`)}>
+            Edit
+          </button>
           <button className="btn" onClick={release} disabled={busy}>
             Release
           </button>
         </div>
       </header>
       <ErrorText message={error} />
+      {item.unreleasedChanges && (
+        <p className="hint">
+          Records are still received with the released fields. Release the API to apply your changes.
+        </p>
+      )}
       <FieldsPanel fields={item.fields} />
-      <TokensPanel slug={item.slug} />
-      <SendPanel slug={item.slug} fields={item.fields} />
-      <RecordsPanel slug={item.slug} fields={item.fields} />
+      <TokensPanel slug={slug} />
+      <SendPanel slug={slug} fields={active} />
+      <RecordsPanel slug={slug} fields={active} />
+      <DeletePanel slug={slug} />
     </>
   );
 }
@@ -120,6 +121,20 @@ function TokensPanel({ slug }: { slug: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copyNote, setCopyNote] = useState("");
+  const [tokens, setTokens] = useState<ClientToken[] | null>(null);
+  const [revokeId, setRevokeId] = useState<number | null>(null);
+
+  const refresh = useCallback(async () => {
+    try {
+      setTokens(await api.listTokens(slug));
+    } catch (err) {
+      setError(errorText(err));
+    }
+  }, [slug]);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -130,10 +145,22 @@ function TokensPanel({ slug }: { slug: string }) {
       const res = await api.createToken(slug, label.trim());
       setToken(res.token);
       setLabel("");
+      await refresh();
     } catch (err) {
       setError(errorText(err));
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function revoke(id: number) {
+    setError("");
+    try {
+      await api.revokeToken(slug, id);
+      setRevokeId(null);
+      await refresh();
+    } catch (err) {
+      setError(errorText(err));
     }
   }
 
@@ -175,6 +202,46 @@ function TokensPanel({ slug }: { slug: string }) {
           )}
         </>
       )}
+      {tokens !== null && tokens.length === 0 && <p className="hint">No client tokens yet.</p>}
+      {tokens !== null && tokens.length > 0 && (
+        <div className="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Label</th>
+                <th>Created</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {tokens.map((t) => (
+                <tr key={t.id}>
+                  <td>{t.label}</td>
+                  <td>{formatReceived(t.createdAt)}</td>
+                  <td>
+                    {revokeId === t.id ? (
+                      <div className="actions">
+                        <span>Revoke {t.label}?</span>
+                        <button className="btn small" onClick={() => revoke(t.id)}>
+                          Revoke token
+                        </button>
+                        <button className="btn quiet small" onClick={() => setRevokeId(null)}>
+                          Keep
+                        </button>
+                      </div>
+                    ) : (
+                      <button className="btn quiet small" onClick={() => setRevokeId(t.id)}>
+                        Revoke
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="hint">Creating or revoking a token takes up to 5 seconds to reach the gateway.</p>
     </section>
   );
 }
@@ -198,6 +265,44 @@ function SendPanel({ slug, fields }: { slug: string; fields: Field[] }) {
       <p className="hint">
         {"Replace <token> with a client token from above. A new release or token takes up to 5 seconds to reach the gateway."}
       </p>
+    </section>
+  );
+}
+
+// DeletePanel removes the API with its tokens and records. The button stays off until the slug is typed.
+function DeletePanel({ slug }: { slug: string }) {
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function remove() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.deleteApi(slug);
+      go("#/apis");
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel">
+      <h2>Delete API</h2>
+      <p>
+        Deleting removes this API, its client tokens and all its records permanently. The records cannot be restored.
+      </p>
+      <label className="field">
+        <span>{`Type ${slug} to confirm`}</span>
+        <input className="mono" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+      </label>
+      <ErrorText message={error} />
+      <div className="actions">
+        <button className="btn" onClick={remove} disabled={busy || typed !== slug}>
+          Delete API
+        </button>
+      </div>
     </section>
   );
 }

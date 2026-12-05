@@ -1,4 +1,33 @@
+import { useEffect, useState } from "react";
+import { api, errorText, type Api } from "./api";
+
 // Small pieces shared by the screens.
+
+// useApi loads one API from the list. loadError is set when there is no such API or the call fails.
+export function useApi(slug: string) {
+  const [item, setItem] = useState<Api | null>(null);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let current = true;
+    api.listApis().then(
+      (list) => {
+        if (!current) return;
+        const found = list.find((a) => a.slug === slug);
+        if (found) setItem(found);
+        else setLoadError("No API with this slug.");
+      },
+      (err: unknown) => {
+        if (current) setLoadError(errorText(err));
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [slug]);
+
+  return { item, setItem, loadError };
+}
 
 export function ErrorText({ message }: { message: string }) {
   return message ? (

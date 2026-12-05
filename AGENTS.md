@@ -6,8 +6,8 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 | Path | What |
 |---|---|
 | `agent/` | Ingest gateway. `gateway.go`: `POST /v1/ingest/{slug}`, `GET /healthz` (`{"status":"ok","apis":N}`); `main.go`: release polling, storage |
-| `core/` | Management API (`server.go`). `auth.go`: sign-in, sessions, admin guard, first admin; `auth_postgres.go`: user and session storage. `ui.go`: serves the built UI at `/` from `UI_DIR` (default `/ui`). `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
-| `ui/` | Admin UI (React + TypeScript, Vite). `src/main.tsx`: app root (session, hash routes `#/apis`, `#/apis/new`, `#/apis/{slug}`); `src/api.ts`: JSON client; `Login`, `Shell`, `ApisPage`, `ApiBuilder`, `ApiDetail`, `Records`. Design system: `src/styles.css`. Built by `npm --prefix ui run build` and copied into the core image at `/ui` |
+| `core/` | Management API (`server.go`). `apis.go`: create, list, edit, delete APIs; client tokens (list, revoke). `auth.go`: sign-in, sessions, admin guard, first admin; `auth_postgres.go`: user and session storage. `ui.go`: serves the built UI at `/` from `UI_DIR` (default `/ui`). `schema.sql` = Postgres tables, `records.sql` = ClickHouse table |
+| `ui/` | Admin UI (React + TypeScript, Vite). `src/main.tsx`: app root (session, hash routes `#/apis`, `#/apis/new`, `#/apis/{slug}`, `#/apis/{slug}/edit`); `src/api.ts`: JSON client; `Login`, `Shell`, `ApisPage`, `ApiBuilder` (create and edit), `ApiDetail` (tokens, delete), `Records`. Design system: `src/styles.css`. Built by `npm --prefix ui run build` and copied into the core image at `/ui` |
 | `internal/schema` | Field types, schema checks, record validation |
 | `internal/tags` | Anonymization placeholder detection (`<EMAIL_1>`) |
 | `internal/release` | What core publishes to the agent; token hashing |
@@ -25,6 +25,7 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 - Admin endpoints (`/api/apis`) accept the `ADMIN_TOKEN` bearer or a session cookie `nv_session` from `POST /api/auth/login` (12 h, only its SHA-256 hash stored). Cookie requests other than GET/HEAD, and login and logout, need `X-Nordveil: 1` (else 403). No CORS headers. `/internal/releases` takes only `INTERNAL_TOKEN`. There are no user roles yet.
 - Core creates the first user from `ADMIN_USER` and `ADMIN_PASSWORD` (password ≥ 12 characters) only while `users` is empty. `COOKIE_SECURE=true` sets the Secure cookie flag.
 - Fields with placeholders are listed per record in `tagged_fields`; reporting must leave them out.
+- Admin API for APIs (same admin guard as `POST /api/apis`): `PUT /api/apis/{slug}` changes `name` and `fields` only; the slug cannot change (400), and the released schema stays until the next release. `GET /api/apis` adds `releasedFields` (null for a draft) and `unreleasedChanges`. `DELETE /api/apis/{slug}` deletes the API's records in ClickHouse first, then the row and its tokens; if ClickHouse fails, nothing else changes (500). Creating an API also deletes leftover records with its slug. `GET /api/apis/{slug}/tokens` lists labels and creation times, never tokens or hashes. `DELETE /api/apis/{slug}/tokens/{id}` revokes one token (404 for a bad id or another API's token).
 
 ## Rules
 - Never log or return record values, tokens or passwords. Error messages name fields, not values.
