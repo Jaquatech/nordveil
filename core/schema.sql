@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS apis (
+    id               bigserial PRIMARY KEY,
+    slug             text NOT NULL UNIQUE,
+    name             text NOT NULL,
+    fields           jsonb NOT NULL,
+    released_fields  jsonb,
+    schema_version   integer NOT NULL DEFAULT 0,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    released_at      timestamptz
+);
+
+CREATE TABLE IF NOT EXISTS api_tokens (
+    id          bigserial PRIMARY KEY,
+    api_id      bigint NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
+    label       text NOT NULL,
+    token_hash  text NOT NULL UNIQUE,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
