@@ -1,4 +1,5 @@
-# End-to-end check of the running stack: create an API, release it, send records, read them back.
+# End-to-end check of the running stack: create an API, release it, send records, read them back,
+# then edit it, revoke its token and delete it, so nothing is left behind.
 # Prints no passwords or tokens.
 $ErrorActionPreference = 'Stop'
 $core = 'http://127.0.0.1:6100'
@@ -8,8 +9,8 @@ $admin = @{ Authorization = "Bearer $($line.Split('=', 2)[1])" }
 $slug = "sales-$(Get-Date -Format 'MMddHHmmss')"
 $failed = 0
 
-function Expect($name, $status, $uri, $headers, $body) {
-  try { $code = (Invoke-WebRequest -UseBasicParsing -Method Post -Uri $uri -Headers $headers -Body $body -ContentType 'application/json').StatusCode }
+function Expect($name, $status, $uri, $headers, $body, $method = 'Post') {
+  try { $code = (Invoke-WebRequest -UseBasicParsing -Method $method -Uri $uri -Headers $headers -Body $body -ContentType 'application/json').StatusCode }
   catch { if (-not $_.Exception.Response) { throw }; $code = [int]$_.Exception.Response.StatusCode }
   if ($code -eq $status) { "ok    $name ($code)" } else { "FAIL  $name (got $code, expected $status)"; $script:failed++ }
 }
@@ -34,5 +35,32 @@ $records = (Invoke-RestMethod -Uri "$core/api/apis/$slug/records" -Headers $admi
 $tagged = @($records | Where-Object { $_.taggedFields -contains 'customerEmail' }).Count
 if (@($records).Count -eq 3 -and $tagged -eq 1) { 'ok    3 records stored, 1 with a tagged field' }
 else { "FAIL  stored $(@($records).Count) records, $tagged tagged"; $failed++ }
+
+$edit = '{"name":"Sales smoke test","fields":[' +
+  '{"name":"orderId","type":"string","required":true,"reportable":true},' +
+  '{"name":"amount","type":"number","required":true,"reportable":true},' +
+  '{"name":"customerEmail","type":"string","required":false,"reportable":true},' +
+  '{"name":"notes","type":"string","required":false,"reportable":true}]}'
+Expect 'edit API' 200 "$core/api/apis/$slug" $admin $edit 'Put'
+$listed = @((Invoke-RestMethod -Uri "$core/api/apis" -Headers $admin).apis | Where-Object { $_.slug -eq $slug })
+if ($listed.Count -eq 1 -and $listed[0].unreleasedChanges) { 'ok    list shows unreleased changes' }
+else { 'FAIL  list does not show unreleased changes'; $failed++ }
+
+$tokens = @((Invoke-RestMethod -Uri "$core/api/apis/$slug/tokens" -Headers $admin).tokens)
+if ($tokens.Count -eq 1) { 'ok    1 client token listed' }
+else { "FAIL  $($tokens.Count) client tokens listed, expected 1"; $failed++ }
+Expect 'revoke token' 204 "$core/api/apis/$slug/tokens/$($tokens[0].id)" $admin '' 'Delete'
+Start-Sleep 7   # the agent reads releases every 5 s
+Expect 'revoked token rejected' 401 $ingest $client '{"orderId":"A-6","amount":1}'
+
+Expect 'delete API' 204 "$core/api/apis/$slug" $admin '' 'Delete'
+Expect 'read records after delete' 200 "$core/api/apis/$slug/records" $admin $null 'Get'
+$left = @((Invoke-RestMethod -Uri "$core/api/apis/$slug/records" -Headers $admin).records)
+if ($left.Count -eq 0) { 'ok    no records left after delete' }
+else { "FAIL  $($left.Count) records left after delete"; $failed++ }
+$still = @((Invoke-RestMethod -Uri "$core/api/apis" -Headers $admin).apis | Where-Object { $_.slug -eq $slug })
+if ($still.Count -eq 0) { 'ok    API no longer listed' }
+else { 'FAIL  API still listed after delete'; $failed++ }
+
 if ($failed) { "$failed check(s) failed"; exit 1 }
 'all checks passed'

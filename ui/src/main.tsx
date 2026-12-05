@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, setUnauthorizedHandler } from "./api";
-import { ApiBuilder } from "./ApiBuilder";
+import { ApiBuilder, ApiEdit } from "./ApiBuilder";
 import { ApiDetail } from "./ApiDetail";
 import { ApisPage } from "./ApisPage";
 import { Login } from "./Login";
@@ -10,7 +10,11 @@ import "./styles.css";
 
 type Auth = { status: "loading" } | { status: "out" } | { status: "in"; username: string };
 
-type Route = { page: "list" } | { page: "new" } | { page: "detail"; slug: string };
+type Route =
+  | { page: "list" }
+  | { page: "new" }
+  | { page: "edit"; slug: string }
+  | { page: "detail"; slug: string };
 
 function safeDecode(text: string): string {
   try {
@@ -20,11 +24,13 @@ function safeDecode(text: string): string {
   }
 }
 
-// parseRoute reads #/apis, #/apis/new and #/apis/{slug}. Any other hash shows the list.
+// parseRoute reads #/apis, #/apis/new, #/apis/{slug}/edit and #/apis/{slug}. Any other hash shows the list.
 export function parseRoute(hash: string): Route {
   const m = /^#\/apis(?:\/(.+))?$/.exec(hash);
   if (!m || m[1] === undefined) return { page: "list" };
   if (m[1] === "new") return { page: "new" };
+  const edit = /^(.+)\/edit$/.exec(m[1]);
+  if (edit) return { page: "edit", slug: safeDecode(edit[1]) };
   return { page: "detail", slug: safeDecode(m[1]) };
 }
 
@@ -76,6 +82,7 @@ function App() {
     <Shell username={auth.username} onSignedOut={() => setAuth({ status: "out" })}>
       {route.page === "list" && <ApisPage />}
       {route.page === "new" && <ApiBuilder />}
+      {route.page === "edit" && <ApiEdit key={route.slug} slug={route.slug} />}
       {route.page === "detail" && <ApiDetail key={route.slug} slug={route.slug} />}
     </Shell>
   );

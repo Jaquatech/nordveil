@@ -70,6 +70,12 @@ export function ApisPage() {
                     <td>{a.fields.length}</td>
                     <td>
                       <StatusBadge schemaVersion={a.schemaVersion} />
+                      {a.unreleasedChanges && (
+                        <>
+                          {" "}
+                          <span className="badge tag">Unreleased changes</span>
+                        </>
+                      )}
                     </td>
                   </tr>
                 ))}

@@ -15,6 +15,14 @@ export interface Api {
   name: string;
   fields: Field[];
   schemaVersion: number;
+  releasedFields: Field[] | null;
+  unreleasedChanges: boolean;
+}
+
+export interface ClientToken {
+  id: number;
+  label: string;
+  createdAt: string;
 }
 
 export interface StoredRecord {
@@ -81,9 +89,16 @@ export const api = {
     return (await request<{ apis: Api[] }>("GET", "/api/apis")).apis;
   },
   createApi: (input: { slug: string; name: string; fields: Field[] }) => request<Api>("POST", "/api/apis", input),
+  updateApi: (slug: string, input: { name: string; fields: Field[] }) =>
+    request<Api>("PUT", `/api/apis/${enc(slug)}`, input),
+  deleteApi: (slug: string) => request<void>("DELETE", `/api/apis/${enc(slug)}`),
   release: (slug: string) => request<{ schemaVersion: number }>("POST", `/api/apis/${enc(slug)}/release`),
+  async listTokens(slug: string): Promise<ClientToken[]> {
+    return (await request<{ tokens: ClientToken[] }>("GET", `/api/apis/${enc(slug)}/tokens`)).tokens;
+  },
   createToken: (slug: string, label: string) =>
     request<{ token: string }>("POST", `/api/apis/${enc(slug)}/tokens`, { label }),
+  revokeToken: (slug: string, id: number) => request<void>("DELETE", `/api/apis/${enc(slug)}/tokens/${id}`),
   async records(slug: string, limit: number, signal?: AbortSignal): Promise<StoredRecord[]> {
     const res = await request<{ records: StoredRecord[] }>(
       "GET",

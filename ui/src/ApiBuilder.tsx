@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from "react";
-import { api, errorText, type FieldType } from "./api";
-import { ErrorText, Toggle, go } from "./common";
+import { api, errorText, type Api, type FieldType } from "./api";
+import { ErrorText, Toggle, go, useApi } from "./common";
 import { exampleRecord, sanitizeSlug, slugify } from "./format";
 
 const TYPES: FieldType[] = ["string", "number", "integer", "boolean", "datetime"];
@@ -13,19 +13,25 @@ interface Row {
   reportable: boolean;
 }
 
-// ApiBuilder creates an API. The slug follows the name until the user edits it.
-export function ApiBuilder() {
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
+// ApiBuilder creates an API, or edits one when initial is given. Editing keeps the slug fixed.
+// The slug follows the name until the user edits it.
+export function ApiBuilder({ initial }: { initial?: Api }) {
+  const editing = initial !== undefined;
+  const [name, setName] = useState(initial?.name ?? "");
+  const [slug, setSlug] = useState(initial?.slug ?? "");
   const [slugEdited, setSlugEdited] = useState(false);
-  const nextId = useRef(2);
-  const [rows, setRows] = useState<Row[]>([{ id: 1, name: "", type: "string", required: false, reportable: true }]);
+  const nextId = useRef(initial ? initial.fields.length + 1 : 2);
+  const [rows, setRows] = useState<Row[]>(() =>
+    initial
+      ? initial.fields.map((f, i) => ({ id: i + 1, name: f.name, type: f.type, required: f.required, reportable: f.reportable }))
+      : [{ id: 1, name: "", type: "string", required: false, reportable: true }],
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   function changeName(value: string) {
     setName(value);
-    if (!slugEdited) setSlug(slugify(value));
+    if (!editing && !slugEdited) setSlug(slugify(value));
   }
 
   function updateRow(id: number, patch: Partial<Row>) {
@@ -41,22 +47,22 @@ export function ApiBuilder() {
     setRows((current) => current.filter((r) => r.id !== id));
   }
 
-  async function create(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError("");
+    const input = {
+      name: name.trim(),
+      fields: rows.map((r) => ({
+        name: r.name.trim(),
+        type: r.type,
+        required: r.required,
+        reportable: r.reportable,
+      })),
+    };
     try {
-      const created = await api.createApi({
-        slug,
-        name: name.trim(),
-        fields: rows.map((r) => ({
-          name: r.name.trim(),
-          type: r.type,
-          required: r.required,
-          reportable: r.reportable,
-        })),
-      });
-      go(`#/apis/${encodeURIComponent(created.slug)}`);
+      const saved = editing ? await api.updateApi(slug, input) : await api.createApi({ slug, ...input });
+      go(`#/apis/${encodeURIComponent(saved.slug)}`);
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -69,12 +75,16 @@ export function ApiBuilder() {
     <>
       <header className="page-head">
         <div>
-          <h1>New API</h1>
-          <p className="sub">Name the API and declare its fields. Records are checked only for the required fields.</p>
+          <h1>{editing ? "Edit API" : "New API"}</h1>
+          <p className="sub">
+            {editing
+              ? "Changes take effect after you release the API. Records already received are not changed."
+              : "Name the API and declare its fields. Records are checked only for the required fields."}
+          </p>
         </div>
       </header>
       <div className="split">
-        <form className="panel" onSubmit={create}>
+        <form className="panel" onSubmit={submit}>
           <div className="row">
             <label className="field">
               <span>Name</span>
@@ -84,6 +94,7 @@ export function ApiBuilder() {
               <span>Slug</span>
               <input
                 required
+                readOnly={editing}
                 className="mono"
                 value={slug}
                 onChange={(e) => {
@@ -93,7 +104,7 @@ export function ApiBuilder() {
               />
             </label>
           </div>
-          <p className="hint">Slug: 2 to 63 characters, a-z, 0-9 and -, starting with a letter.</p>
+          {!editing && <p className="hint">Slug: 2 to 63 characters, a-z, 0-9 and -, starting with a letter.</p>}
           <div className="scroll">
             <table>
               <thead>
@@ -165,9 +176,13 @@ export function ApiBuilder() {
           <ErrorText message={error} />
           <div className="actions">
             <button className="btn" type="submit" disabled={busy}>
-              Create API
+              {editing ? "Save changes" : "Create API"}
             </button>
-            <button type="button" className="linkbtn" onClick={() => go("#/apis")}>
+            <button
+              type="button"
+              className="linkbtn"
+              onClick={() => go(editing ? `#/apis/${encodeURIComponent(slug)}` : "#/apis")}
+            >
               Cancel
             </button>
           </div>
@@ -182,4 +197,21 @@ export function ApiBuilder() {
       </div>
     </>
   );
+}
+
+// ApiEdit loads one API and opens the builder with its current name and fields.
+export function ApiEdit({ slug }: { slug: string }) {
+  const { item, loadError } = useApi(slug);
+  if (item) return <ApiBuilder initial={item} />;
+  if (loadError) {
+    return (
+      <>
+        <ErrorText message={loadError} />
+        <button className="linkbtn" onClick={() => go("#/apis")}>
+          Back to APIs
+        </button>
+      </>
+    );
+  }
+  return <p className="hint">Loading…</p>;
 }

@@ -23,6 +23,11 @@ Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volu
 
 Open http://localhost:6100 and sign in with `ADMIN_USER` and `ADMIN_PASSWORD` from `deploy\.env`. Create an API, release it, create a client token, and watch records arrive.
 
+On an API's page you can also:
+- **Edit** its name and fields. Changes take effect after you release the API; records already received are not changed.
+- **Revoke** a client token. It stops working within 5 seconds.
+- **Delete** the API. This removes it, its client tokens and all its records permanently.
+
 ## Sign in to core
 
 The first administrator is created at startup, while the database has no users, from `ADMIN_USER` (`admin`) and `ADMIN_PASSWORD` in `deploy\.env`. The UI above uses the same account. To sign in with curl:
