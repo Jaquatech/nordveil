@@ -12,10 +12,10 @@ powershell -ExecutionPolicy Bypass -File scripts\smoke.ps1
 
 | Service | Address |
 |---|---|
-| agent (ingest) | http://127.0.0.1:8480 |
-| core (management) | http://127.0.0.1:8481 |
-| postgres | 127.0.0.1:5434 |
-| clickhouse | 127.0.0.1:8423 |
+| agent (ingest) | http://127.0.0.1:6101 |
+| core (management) | http://127.0.0.1:6100 |
+| postgres | 127.0.0.1:6102 |
+| clickhouse | 127.0.0.1:6103 |
 
 Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volumes).
 

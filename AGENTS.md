@@ -12,7 +12,7 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 | `internal/release` | What core publishes to the agent; token hashing |
 | `internal/clickhouse` | Minimal HTTP client |
 | `internal/web` | JSON replies, bearer auth, server, health probe |
-| `deploy/docker-compose.yml` | postgres, clickhouse, core (127.0.0.1:8481), agent (127.0.0.1:8480) |
+| `deploy/docker-compose.yml` | postgres, clickhouse, core (127.0.0.1:6100), agent (127.0.0.1:6101) |
 | `scripts/` | `dev-init.ps1` (local secrets), `smoke.ps1` (end-to-end check) |
 
 UI (React + TypeScript) is not started.

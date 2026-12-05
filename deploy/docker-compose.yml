@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: nordveil
       POSTGRES_DB: nordveil
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/dev-init.ps1}
-    ports: ["127.0.0.1:5434:5432"]
+    ports: ["127.0.0.1:6102:5432"]
     volumes: ["postgres-data:/var/lib/postgresql/data"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "nordveil"]
@@ -22,7 +22,7 @@ services:
       CLICKHOUSE_DB: nordveil
       CLICKHOUSE_USER: nordveil
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?run scripts/dev-init.ps1}
-    ports: ["127.0.0.1:8423:8123"]
+    ports: ["127.0.0.1:6103:8123"]
     volumes: ["clickhouse-data:/var/lib/clickhouse"]
     ulimits:
       nofile: { soft: 262144, hard: 262144 }
@@ -41,7 +41,7 @@ services:
       CLICKHOUSE_DB: nordveil
       ADMIN_TOKEN: ${ADMIN_TOKEN:?run scripts/dev-init.ps1}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?run scripts/dev-init.ps1}
-    ports: ["127.0.0.1:8481:8080"]
+    ports: ["127.0.0.1:6100:8080"]
     depends_on:
       postgres: { condition: service_healthy }
       clickhouse: { condition: service_healthy }
@@ -60,7 +60,7 @@ services:
       CLICKHOUSE_USER: nordveil
       CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD}
       CLICKHOUSE_DB: nordveil
-    ports: ["127.0.0.1:8480:8080"]
+    ports: ["127.0.0.1:6101:8080"]
     depends_on:
       core: { condition: service_healthy }
     healthcheck:

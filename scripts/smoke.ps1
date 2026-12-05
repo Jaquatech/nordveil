@@ -1,8 +1,8 @@
 # End-to-end check of the running stack: create an API, release it, send records, read them back.
 # Prints no passwords or tokens.
 $ErrorActionPreference = 'Stop'
-$core = 'http://127.0.0.1:8481'
-$agent = 'http://127.0.0.1:8480'
+$core = 'http://127.0.0.1:6100'
+$agent = 'http://127.0.0.1:6101'
 $line = Get-Content (Join-Path $PSScriptRoot '..\deploy\.env') | Where-Object { $_ -like 'ADMIN_TOKEN=*' }
 $admin = @{ Authorization = "Bearer $($line.Split('=', 2)[1])" }
 $slug = "sales-$(Get-Date -Format 'MMddHHmmss')"
