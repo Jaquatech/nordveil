@@ -3,12 +3,15 @@ import { api, errorText } from "./api";
 import { ErrorText } from "./common";
 
 // Shell is the signed-in frame: sidebar with the navigation and the account, and the page.
+// section is the current part of the navigation.
 export function Shell({
   username,
+  section,
   onSignedOut,
   children,
 }: {
   username: string;
+  section: "apis" | "reports";
   onSignedOut: () => void;
   children: ReactNode;
 }) {
@@ -35,8 +38,11 @@ export function Shell({
           Nordveil
         </a>
         <nav className="nav">
-          <a href="#/apis" className="on" aria-current="page">
+          <a href="#/apis" className={section === "apis" ? "on" : undefined} aria-current={section === "apis" ? "page" : undefined}>
             APIs
+          </a>
+          <a href="#/reports" className={section === "reports" ? "on" : undefined} aria-current={section === "reports" ? "page" : undefined}>
+            Reports
           </a>
         </nav>
         <div className="side-foot">

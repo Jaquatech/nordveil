@@ -21,6 +21,8 @@ Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volu
 
 ## Use the admin UI
 
+On the **Reports** page, **New report** builds a report on a released API: choose what to show (count, or sum, average, minimum or maximum of a number field), group it by a field or by time (day, week, month or year), filter it, limit it to a date range, and pick a chart. The preview updates as you change it, and can also refresh every 5 seconds to 5 minutes. Save it to come back to it later.
+
 Open http://localhost:6100 and sign in with `ADMIN_USER` and `ADMIN_PASSWORD` from `deploy\.env`. Create an API, release it, create a client token, and watch records arrive.
 
 On an API's page you can also:

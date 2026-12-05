@@ -109,4 +109,54 @@ export const api = {
     );
     return res.records;
   },
+  async listReports(): Promise<SavedReport[]> {
+    return (await request<{ reports: SavedReport[] }>("GET", "/api/reports")).reports;
+  },
+  createReport: (name: string, definition: ReportDef) =>
+    request<SavedReport>("POST", "/api/reports", { name, definition }),
+  updateReport: (id: number, name: string, definition: ReportDef) =>
+    request<SavedReport>("PUT", `/api/reports/${id}`, { name, definition }),
+  deleteReport: (id: number) => request<void>("DELETE", `/api/reports/${id}`),
+  runReport: (definition: ReportDef, signal?: AbortSignal) =>
+    request<ReportResult>("POST", "/api/reports/query", definition, signal),
 };
+
+// Reports. The shapes follow core/report_query.go and core/reports.go.
+export type MeasureOp = "count" | "sum" | "avg" | "min" | "max";
+export type Bucket = "day" | "week" | "month" | "year";
+export type FilterOp = "eq" | "ne" | "in" | "gte" | "lte";
+export type ChartKind = "bar" | "line" | "table" | "number";
+
+export interface ReportDef {
+  api: string;
+  tz: string;
+  measure: { op: MeasureOp; field: string };
+  groupBy: { field: string; bucket?: Bucket } | null;
+  filters: { field: string; op: FilterOp; values: string[] }[];
+  range: { field: string; from: string | null; to: string | null } | null;
+  chart: ChartKind;
+}
+
+export interface SavedReport {
+  id: number;
+  name: string;
+  definition: ReportDef;
+  updatedAt: string;
+}
+
+export interface ReportRow {
+  key: string;
+  value: string | null;
+  count: number;
+}
+
+export interface ReportResult {
+  rows: ReportRow[];
+  total: { value: string | null; count: number };
+  excludedTagged: number;
+  skipped: number;
+  truncated: boolean;
+  decimals: number | null;
+  ranAt: string;
+  sample: { receivedAt: string; values: Record<string, string> }[];
+}

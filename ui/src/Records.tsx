@@ -83,7 +83,7 @@ export function RecordsPanel({ slug, fields }: { slug: string; fields: Field[] }
                     {fields.map((f) => {
                       const shown = fieldDisplay(f, r.data[f.name]);
                       return (
-                        <td key={f.name} className="wrap" title={shown.title}>
+                        <td key={f.name} title={shown.title}>
                           {shown.text}
                           {tagged.has(f.name) && (
                             <>
@@ -94,7 +94,7 @@ export function RecordsPanel({ slug, fields }: { slug: string; fields: Field[] }
                         </td>
                       );
                     })}
-                    <td className="wrap mono">
+                    <td className="mono">
                       {other.length > 0 ? JSON.stringify(otherValues) : ""}
                       {other.some((k) => tagged.has(k)) && (
                         <>
