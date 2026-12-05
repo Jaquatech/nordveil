@@ -59,6 +59,9 @@ export function ApiDetail({ slug }: { slug: string }) {
           </p>
         </div>
         <div className="actions">
+          <button className="btn quiet" onClick={() => go(`#/apis/${encodeURIComponent(slug)}/quality`)}>
+            Data quality
+          </button>
           <button className="btn quiet" onClick={() => go(`#/apis/${encodeURIComponent(slug)}/edit`)}>
             Edit
           </button>

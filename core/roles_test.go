@@ -34,6 +34,7 @@ var routeRoles = map[string][]string{
 	"POST /api/apis/{slug}/tokens":        testAdmins,
 	"DELETE /api/apis/{slug}/tokens/{id}": testAdmins,
 	"GET /api/apis/{slug}/records":        testAdmins,
+	"GET /api/apis/{slug}/quality":        testAdmins,
 	"POST /api/reports/query":             testBuilders,
 	"GET /api/reports":                    testEveryone,
 	"POST /api/reports":                   testBuilders,

@@ -60,6 +60,7 @@ func (s *Server) apiRoutes() []apiRoute {
 		{"POST /api/apis/{slug}/tokens", adminOnly, s.createToken},
 		{"DELETE /api/apis/{slug}/tokens/{id}", adminOnly, s.revokeToken},
 		{"GET /api/apis/{slug}/records", adminOnly, s.listRecords},
+		{"GET /api/apis/{slug}/quality", adminOnly, s.quality},
 		{"POST /api/reports/query", builderRoles, s.runReport},
 		{"GET /api/reports", everyRole, s.listReports},
 		{"POST /api/reports", builderRoles, s.createReport},

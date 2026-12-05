@@ -29,6 +29,7 @@ Open http://localhost:6100 and sign in with `ADMIN_USER` and `ADMIN_PASSWORD` fr
 
 On an API's page you can also:
 - **Edit** its name and fields. Changes take effect after you release the API; records already received are not changed.
+- **Data quality** shows, for a chosen window (24 hours, 7 days, 30 days, a year or all time), how complete and valid the received values are, how many records were anonymized, and whether personal data seems to have slipped through (e-mail addresses, personal IDs, phone numbers, IBANs). The checks are pattern-based: they can miss personal data and can flag values that only look like it. Only admins see it. It counts values and shows none.
 - **Revoke** a client token. It stops working within 5 seconds.
 - **Delete** the API. This removes it, its client tokens and all its records permanently.
 

@@ -136,6 +136,9 @@ export const api = {
     );
     return res.records;
   },
+  // quality: the data quality of an API over a window of days (0 is all time). Counts only, no record value.
+  quality: (slug: string, days: number, signal?: AbortSignal) =>
+    request<QualityReport>("GET", `/api/apis/${enc(slug)}/quality?days=${days}`, undefined, signal),
   async listReports(): Promise<SavedReport[]> {
     return (await request<{ reports: SavedReport[] }>("GET", "/api/reports")).reports;
   },
@@ -159,6 +162,31 @@ export const api = {
     request<SavedDashboard>("PUT", `/api/dashboards/${id}`, { name, definition }),
   deleteDashboard: (id: number) => request<void>("DELETE", `/api/dashboards/${id}`),
 };
+
+// Data quality. The shapes follow core/quality.go. Counts and percentages only, never a record value.
+export interface QualityField {
+  name: string;
+  declared: boolean;
+  type: string; // empty for a field the schema does not declare
+  required: boolean;
+  present: number;
+  missing: number;
+  nulls: number;
+  invalid: number;
+  anonymized: number;
+  pii: { email: number; personalId: number; phone: number; iban: number };
+}
+
+export interface QualityReport {
+  records: number;
+  anonymizedRecords: number;
+  fields: QualityField[];
+  completeness: number | null; // percent; null when there is nothing to measure
+  validity: number | null; // percent; null when there is nothing to measure
+  privacy: "pass" | "fail" | "no data";
+  truncated: boolean;
+  ranAt: string;
+}
 
 // Dashboards. The shapes follow core/dashboards.go.
 export type TileWidth = "half" | "full";
