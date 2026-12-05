@@ -179,7 +179,7 @@ export function ReportEditor({ id }: { id: number | null }) {
             )}
           </div>
         </section>
-        <ReportPreview query={query} load={run} everyMs={auto ? everyMs : 0} view={view} />
+        <ReportPreview query={query} load={run} everyMs={auto ? everyMs : 0} view={view} reportName={form.name} />
       </div>
     </>
   );
