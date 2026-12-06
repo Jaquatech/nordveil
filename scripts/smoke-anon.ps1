@@ -78,6 +78,9 @@ try {
     if ($res.StatusCode -eq 202) { $sent++ }
   }
   Check 'ingest 8 cases (9 records)' ($sent -eq 8) "accepted $sent"
+  # A run cuts its upper bound to the whole second and counts received_at < to,
+  # so records ingested in the current second would not be counted yet.
+  Start-Sleep 2
 
   $expectedTotal = 9
   $expectedRecords = '3/3/1/2'   # ok/partial/failed/missing
