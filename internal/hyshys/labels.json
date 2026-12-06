@@ -1,0 +1,1772 @@
+{
+ "source": "HysHys 0.6.0 rule catalogue, generated 2026-12-06",
+ "labels": [
+  {
+   "label": "BUSINESS_ID",
+   "group": "Company",
+   "summary": "Finnish business ID (Y-tunnus).",
+   "usedFor": "Identifies a company or organisation in the Finnish trade register, tax administration and on invoices.",
+   "countries": [
+    "FI"
+   ],
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Business ID (FI)",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "check digit (weighted sum mod 11)",
+     "pattern": "\\b\\d{7}-\\d\\b",
+     "keywords": []
+    },
+    {
+     "name": "Business ID (FI)",
+     "country": "FI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "weighted modulus checksum over the digits",
+     "pattern": "\\b\\d{7}-\\d\\b",
+     "keywords": [
+      "y-tunnus",
+      "ytunnus",
+      "yritys- ja yhteisötunnus",
+      "y-tunnuksen",
+      "business id",
+      "company id"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "COMPANY_ID",
+   "group": "Company",
+   "summary": "Company registration or business number.",
+   "usedFor": "Used in trade registers, invoices, public procurement and customer records.",
+   "countries": [
+    "DE",
+    "ES",
+    "FR",
+    "NL",
+    "PL",
+    "SE"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Business ID (DE, Handelsregister)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "[A-ZÄÖÜ][\\p{L}./-]*(?: [A-ZÄÖÜ][\\p{L}./-]*){0,2}[ ,]+(?:HR[AB]|GnR|VR|PR) ?\\d{1,6}\\b",
+     "keywords": [
+      "handelsregister",
+      "amtsgericht",
+      "registergericht",
+      "eingetragen",
+      "commercial register",
+      "register court",
+      "registered"
+     ]
+    },
+    {
+     "name": "Business ID (ES)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "national VAT checksum for ES (VIES format)",
+     "pattern": "\\b[ABCDEFGHJNPQRSUVW][- ]?\\d{7}[- ]?[0-9A-J]\\b",
+     "keywords": [
+      "cif",
+      "código de identificación fiscal",
+      "nif de la empresa",
+      "razón social",
+      "company tax id",
+      "vat"
+     ]
+    },
+    {
+     "name": "Business ID (FR, RCS)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "Luhn checksum (the same check as payment cards) over 9 digits",
+     "pattern": "\\bRCS[ :]+\\p{Lu}[\\p{L}'’-]*(?: [\\p{L}'’-]+){0,3} [AB] ?\\d{3} ?\\d{3} ?\\d{3}\\b",
+     "keywords": [
+      "rcs",
+      "registre du commerce et des sociétés",
+      "immatriculée",
+      "trade register",
+      "commercial register"
+     ]
+    },
+    {
+     "name": "Business ID (FR, SIRET)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "Luhn checksum (the same check as payment cards) over 14 digits",
+     "pattern": "\\b\\d{3} ?\\d{3} ?\\d{3} ?\\d{5}\\b",
+     "keywords": [
+      "siret",
+      "numéro siret",
+      "établissement",
+      "establishment number"
+     ]
+    },
+    {
+     "name": "Business ID (FR, SIREN)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "Luhn checksum (the same check as payment cards) over 9 digits",
+     "pattern": "\\b\\d{3} ?\\d{3} ?\\d{3}\\b",
+     "keywords": [
+      "siren",
+      "numéro siren",
+      "entreprise",
+      "société",
+      "company number"
+     ]
+    },
+    {
+     "name": "Business ID (NL)",
+     "country": "NL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{8}\\b",
+     "keywords": [
+      "kvk",
+      "kvk-nummer",
+      "kamer van koophandel",
+      "handelsregister",
+      "chamber of commerce",
+      "kvk number"
+     ]
+    },
+    {
+     "name": "Business ID (PL, REGON)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b(?:\\d{9}|\\d{14})\\b",
+     "keywords": [
+      "regon",
+      "numer regon",
+      "rejestr gospodarki narodowej",
+      "business register number",
+      "company register number"
+     ]
+    },
+    {
+     "name": "Business ID (PL, KRS)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{10}\\b",
+     "keywords": [
+      "krs",
+      "numer krs",
+      "krajowy rejestr sądowy",
+      "court register",
+      "company register"
+     ]
+    },
+    {
+     "name": "Business ID (SE)",
+     "country": "SE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "Luhn checksum (the same check as payment cards) over 10 digits",
+     "pattern": "\\b\\d{6}-?\\d{4}\\b",
+     "keywords": [
+      "organisationsnummer",
+      "org.nr",
+      "orgnr",
+      "org nr",
+      "bolagsverket",
+      "organisation number",
+      "organization number",
+      "company number"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "EORI",
+   "group": "Company",
+   "summary": "EORI number (customs registration)",
+   "usedFor": "Company registration or business number. Used in trade registers, invoices, public procurement and customer records.",
+   "countries": [
+    "EU"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "EORI (EU)",
+     "country": "EU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "EORI format (country code plus national number)",
+     "pattern": "\\b(?:AT|BE|BG|CY|CZ|DE|DK|EE|ES|FI|FR|GB|GR|HR|HU|IE|IT|LT|LU|LV|MT|NL|PL|PT|RO|SE|SI|SK|XI)[A-Z0-9]{4,15}\\b",
+     "keywords": [
+      "eori",
+      "customs number",
+      "customs registration",
+      "eori-nummer",
+      "zoll"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "LEI",
+   "group": "Company",
+   "summary": "Legal Entity Identifier (LEI)",
+   "usedFor": "Company registration or business number. Used in trade registers, invoices, public procurement and customer records.",
+   "countries": [
+    "EU"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "LEI (EU)",
+     "country": "EU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "ISO 17442 check digits (modulo 97)",
+     "pattern": "\\b[A-Z0-9]{18}[0-9]{2}\\b",
+     "keywords": [
+      "lei",
+      "legal entity identifier",
+      "rechtsträgerkennung"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "LEITWEG_ID",
+   "group": "Company",
+   "summary": "Leitweg-ID (e-invoice routing id)",
+   "usedFor": "Buyer reference of German e-invoices.",
+   "countries": [
+    "DE"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "E-invoice routing ID (DE, Leitweg-ID)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{2,12}(?:-[A-Za-z0-9]{1,30})?-\\d{2}\\b",
+     "keywords": [
+      "leitweg-id",
+      "leitweg",
+      "käuferreferenz",
+      "xrechnung",
+      "leitweg id",
+      "buyer reference",
+      "routing id"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "ORG",
+   "group": "Company",
+   "summary": "Organisation name. Early detector, off by default.",
+   "usedFor": "Customer, supplier and employer names in free text.",
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Organization",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "",
+     "check": "legal-form suffix list; the suffix is part of the match",
+     "pattern": "one to four capitalised words followed by a legal-form suffix such as Oy, Ab, Ltd, Inc or GmbH",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "TAX_ID_COMPANY",
+   "group": "Company",
+   "summary": "Italian codice fiscale of an entity (11 digits)",
+   "usedFor": "Company tax identification number. Used by tax authorities, accounting and invoicing systems.",
+   "countries": [
+    "IT"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Company tax ID (IT)",
+     "country": "IT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "Luhn checksum (the same check as payment cards) over 11 digits",
+     "pattern": "\\b\\d{11}\\b",
+     "keywords": [
+      "codice fiscale",
+      "cf",
+      "c.f.",
+      "partita iva",
+      "p.iva",
+      "società",
+      "tax code",
+      "fiscal code",
+      "company tax id"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "VAT",
+   "group": "Company",
+   "summary": "Business tax (VAT) registration number.",
+   "usedFor": "Printed on invoices, contracts and customer or supplier records; identifies a company in cross-border trade.",
+   "countries": [
+    "DE",
+    "ES",
+    "FI",
+    "FR",
+    "IT",
+    "NL",
+    "PL",
+    "SE",
+    "AT",
+    "BE",
+    "BG",
+    "CY",
+    "CZ",
+    "DK",
+    "EE",
+    "GR",
+    "HR",
+    "HU",
+    "IE",
+    "LT",
+    "LU",
+    "LV",
+    "MT",
+    "PT",
+    "RO",
+    "SI",
+    "SK",
+    "XI"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "VAT (DE)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for DE (VIES format)",
+     "pattern": "\\bDE[ .]?\\d{3}[ ,.]?\\d{3}[ ,.]?\\d{3}\\b",
+     "keywords": [
+      "ust-idnr",
+      "ust-id",
+      "umsatzsteuer-identifikationsnummer",
+      "umsatzsteuer-id",
+      "vat",
+      "vat number"
+     ]
+    },
+    {
+     "name": "VAT (ES)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for ES (VIES format)",
+     "pattern": "\\b(?:ES[ -]?[A-Z0-9][ -]?\\d{7}[ -]?[A-Z0-9]|[KLM]\\d{7}[A-Z0-9])\\b",
+     "keywords": [
+      "nif",
+      "nif-iva",
+      "iva",
+      "número de identificación fiscal",
+      "vat",
+      "vat number",
+      "tax id"
+     ]
+    },
+    {
+     "name": "VAT (FI)",
+     "country": "FI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "weighted modulus checksum over the digits",
+     "pattern": "\\bFI ?\\d{8}\\b",
+     "keywords": [
+      "alv",
+      "alv-tunnus",
+      "arvonlisäveronumero",
+      "alv nro",
+      "vat",
+      "vat number"
+     ]
+    },
+    {
+     "name": "VAT (FR)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for FR (VIES format)",
+     "pattern": "\\bF[Rr] ?[A-HJ-NP-Z0-9]{2}[ .]?\\d{3}[ .]?\\d{3}[ .]?\\d{3}\\b",
+     "keywords": [
+      "tva",
+      "numéro de tva",
+      "n° tva",
+      "vat",
+      "vat number"
+     ]
+    },
+    {
+     "name": "VAT (IT)",
+     "country": "IT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for IT (VIES format)",
+     "pattern": "\\bIT[ -]?\\d{11}\\b",
+     "keywords": [
+      "partita iva",
+      "p.iva",
+      "p. iva",
+      "iva",
+      "vat",
+      "vat number"
+     ]
+    },
+    {
+     "name": "VAT (NL)",
+     "country": "NL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for NL (VIES format)",
+     "pattern": "\\bNL[ .]?\\d{9}[ .]?B[ .]?\\d{2}\\b",
+     "keywords": [
+      "btw",
+      "btw-nummer",
+      "btw-id",
+      "btw-identificatienummer",
+      "omzetbelastingnummer",
+      "vat",
+      "vat number"
+     ]
+    },
+    {
+     "name": "VAT (PL)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "national VAT checksum for PL (VIES format)",
+     "pattern": "\\b(?:PL[ -]?)?(?:\\d{10}|\\d{3}-\\d{3}-\\d{2}-\\d{2}|\\d{3}-\\d{2}-\\d{2}-\\d{3})\\b",
+     "keywords": [
+      "nip",
+      "numer identyfikacji podatkowej",
+      "vat",
+      "podatnik",
+      "vat number",
+      "tax id"
+     ]
+    },
+    {
+     "name": "VAT (SE)",
+     "country": "SE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for SE (VIES format)",
+     "pattern": "\\bSE[ -]?\\d{12}\\b",
+     "keywords": [
+      "moms",
+      "momsnummer",
+      "momsregistreringsnummer",
+      "mervärdesskatt",
+      "vat",
+      "vat number"
+     ]
+    },
+    {
+     "name": "VAT (AT)",
+     "country": "AT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for AT (VIES format)",
+     "pattern": "\\bATU ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "uid",
+      "ust-idnr",
+      "umsatzsteuer-id"
+     ]
+    },
+    {
+     "name": "VAT (BE)",
+     "country": "BE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for BE (VIES format)",
+     "pattern": "\\bBE ?[01]\\d{3}[. ]?\\d{3}[. ]?\\d{3}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "btw",
+      "btw-nummer",
+      "tva",
+      "numéro de tva"
+     ]
+    },
+    {
+     "name": "VAT (BG)",
+     "country": "BG",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for BG (VIES format)",
+     "pattern": "\\bBG ?\\d{9,10}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "ддс",
+      "ддс номер"
+     ]
+    },
+    {
+     "name": "VAT (CY)",
+     "country": "CY",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for CY (VIES format)",
+     "pattern": "\\bCY ?\\d{8}[A-Z]\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "φπα"
+     ]
+    },
+    {
+     "name": "VAT (CZ)",
+     "country": "CZ",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for CZ (VIES format)",
+     "pattern": "\\bCZ ?\\d{8,10}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "dič",
+      "dph"
+     ]
+    },
+    {
+     "name": "EU VAT (DE)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for DE (VIES format)",
+     "pattern": "\\bDE ?\\d{9}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "ust-idnr",
+      "ust-id",
+      "umsatzsteuer-identifikationsnummer"
+     ]
+    },
+    {
+     "name": "VAT (DK)",
+     "country": "DK",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for DK (VIES format)",
+     "pattern": "\\bDK ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "moms",
+      "momsnummer",
+      "cvr"
+     ]
+    },
+    {
+     "name": "VAT (EE)",
+     "country": "EE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for EE (VIES format)",
+     "pattern": "\\bEE ?\\d{9}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "kmkr",
+      "käibemaks"
+     ]
+    },
+    {
+     "name": "VAT (GR)",
+     "country": "GR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for EL (VIES format)",
+     "pattern": "\\bEL ?\\d{9}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "αφμ",
+      "φπα"
+     ]
+    },
+    {
+     "name": "EU VAT (ES)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for ES (VIES format)",
+     "pattern": "\\bES ?[A-Z0-9]\\d{7}[A-Z0-9]\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "nif",
+      "iva",
+      "cif"
+     ]
+    },
+    {
+     "name": "EU VAT (FI)",
+     "country": "FI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for FI (VIES format)",
+     "pattern": "\\bFI ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "alv",
+      "alv-tunnus",
+      "arvonlisäveronumero"
+     ]
+    },
+    {
+     "name": "EU VAT (FR)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for FR (VIES format)",
+     "pattern": "\\bFR ?[A-HJ-NP-Z0-9]{2} ?\\d{9}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "tva",
+      "numéro de tva"
+     ]
+    },
+    {
+     "name": "VAT (HR)",
+     "country": "HR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for HR (VIES format)",
+     "pattern": "\\bHR ?\\d{11}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "pdv",
+      "oib"
+     ]
+    },
+    {
+     "name": "VAT (HU)",
+     "country": "HU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for HU (VIES format)",
+     "pattern": "\\bHU ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "áfa",
+      "adószám"
+     ]
+    },
+    {
+     "name": "VAT (IE)",
+     "country": "IE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for IE (VIES format)",
+     "pattern": "\\bIE ?(?:\\d[A-Z+*]\\d{5}[A-Z]|\\d{7}[A-W][A-IW]?)\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "ctb",
+      "uimhir ctb"
+     ]
+    },
+    {
+     "name": "EU VAT (IT)",
+     "country": "IT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for IT (VIES format)",
+     "pattern": "\\bIT ?\\d{11}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "partita iva",
+      "p.iva"
+     ]
+    },
+    {
+     "name": "VAT (LT)",
+     "country": "LT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for LT (VIES format)",
+     "pattern": "\\bLT ?(?:\\d{9}|\\d{12})\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "pvm",
+      "pvm mokėtojo kodas"
+     ]
+    },
+    {
+     "name": "VAT (LU)",
+     "country": "LU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for LU (VIES format)",
+     "pattern": "\\bLU ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "tva",
+      "numéro de tva"
+     ]
+    },
+    {
+     "name": "VAT (LV)",
+     "country": "LV",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for LV (VIES format)",
+     "pattern": "\\bLV ?\\d{11}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "pvn",
+      "pvn reģistrācijas numurs"
+     ]
+    },
+    {
+     "name": "VAT (MT)",
+     "country": "MT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for MT (VIES format)",
+     "pattern": "\\bMT ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "numru tal-vat"
+     ]
+    },
+    {
+     "name": "EU VAT (NL)",
+     "country": "NL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for NL (VIES format)",
+     "pattern": "\\bNL ?\\d{9}B\\d{2}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "btw",
+      "btw-nummer",
+      "btw-id"
+     ]
+    },
+    {
+     "name": "EU VAT (PL)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for PL (VIES format)",
+     "pattern": "\\bPL ?\\d{3}[- ]?\\d{3}[- ]?\\d{2}[- ]?\\d{2}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "nip",
+      "numer vat"
+     ]
+    },
+    {
+     "name": "VAT (PT)",
+     "country": "PT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for PT (VIES format)",
+     "pattern": "\\bPT ?\\d{9}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "nif",
+      "iva",
+      "nipc"
+     ]
+    },
+    {
+     "name": "VAT (RO)",
+     "country": "RO",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for RO (VIES format)",
+     "pattern": "\\bRO ?[1-9]\\d{1,9}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "cui",
+      "cif",
+      "tva"
+     ]
+    },
+    {
+     "name": "EU VAT (SE)",
+     "country": "SE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for SE (VIES format)",
+     "pattern": "\\bSE ?\\d{12}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "momsnr",
+      "momsregistreringsnummer"
+     ]
+    },
+    {
+     "name": "VAT (SI)",
+     "country": "SI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for SI (VIES format)",
+     "pattern": "\\bSI ?\\d{8}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "ddv",
+      "ddv številka"
+     ]
+    },
+    {
+     "name": "VAT (SK)",
+     "country": "SK",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for SK (VIES format)",
+     "pattern": "\\bSK ?\\d{10}\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "ič dph",
+      "dph"
+     ]
+    },
+    {
+     "name": "VAT (XI)",
+     "country": "XI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for XI (VIES format)",
+     "pattern": "\\bXI ?(?:\\d{9}|\\d{12}|GD\\d{3}|HA\\d{3})\\b",
+     "keywords": [
+      "vat",
+      "vat number",
+      "vat registration number"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "BANK",
+   "group": "Money",
+   "summary": "Spanish bank account code (CCC)",
+   "usedFor": "Banking identifier. Used in payments and bank records.",
+   "countries": [
+    "ES"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Bank account (ES, CCC)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{4}[ -]?\\d{4}[ -]?\\d{2}[ -]?\\d{10}\\b",
+     "keywords": [
+      "ccc",
+      "código cuenta cliente",
+      "cuenta bancaria",
+      "número de cuenta",
+      "cuenta corriente",
+      "bank account",
+      "account number"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "BIC",
+   "group": "Money",
+   "summary": "BIC / SWIFT code",
+   "usedFor": "Banking identifier. Used in payments and bank records.",
+   "countries": [
+    "EU"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "BIC / SWIFT (EU)",
+     "country": "EU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "BIC/SWIFT structure with a valid country code",
+     "pattern": "\\b[A-Z]{6}[A-Z0-9]{2}(?:[A-Z0-9]{3})?\\b",
+     "keywords": [
+      "bic",
+      "swift",
+      "swift code",
+      "swift-code"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "CARD",
+   "group": "Money",
+   "summary": "Payment card number (Visa, Mastercard and similar).",
+   "usedFor": "Used in card payments and billing. Subject to PCI DSS; must not be stored or shared in clear text.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Payment card",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "13 to 19 digits that pass the Luhn checksum",
+     "pattern": "\\b\\d(?:[ -]?\\d){12,18}\\b",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "IBAN",
+   "group": "Money",
+   "summary": "International Bank Account Number.",
+   "usedFor": "Identifies a bank account in payments inside Europe and many other countries. Used in banking, invoicing, payroll and refunds.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "IBAN",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "IBAN registry: country length, national structure, modulo 97 (other countries 15-34 characters with modulo 97)",
+     "pattern": "\\b[A-Z]{2}[0-9]{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\\b",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "RF_REFERENCE",
+   "group": "Money",
+   "summary": "ISO 11649 creditor reference (RF)",
+   "usedFor": "Payment reference number. Printed on invoices and used by banks to match payments to invoices.",
+   "countries": [
+    "EU"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Creditor reference (EU, RF)",
+     "country": "EU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "ISO 11649 RF creditor reference check digits (modulo 97)",
+     "pattern": "\\bRF\\d{2}(?: ?[A-Z0-9]{1,4}){1,6}\\b",
+     "keywords": [
+      "reference",
+      "creditor reference",
+      "rf reference",
+      "viite",
+      "viitenumero",
+      "rf-viite"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "SEPA_CREDITOR_ID",
+   "group": "Money",
+   "summary": "SEPA creditor identifier",
+   "usedFor": "Banking identifier. Used in payments and bank records.",
+   "countries": [
+    "EU"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "SEPA creditor ID (EU)",
+     "country": "EU",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "SEPA creditor identifier check digits (modulo 97)",
+     "pattern": "\\b[A-Z]{2}\\d{2}[A-Z0-9]{4,31}\\b",
+     "keywords": [
+      "creditor id",
+      "creditor identifier",
+      "direct debit",
+      "gläubiger-id",
+      "glaeubiger-id",
+      "gläubiger-identifikationsnummer"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "IPV4",
+   "group": "Network",
+   "summary": "IPv4 address.",
+   "usedFor": "Identifies a device or a user's connection. Appears in logs, network and security data. Counts as personal data under GDPR when it can be linked to a person.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "IPv4",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "each part 0-255",
+     "pattern": "\\b(?:(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\.){3}(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)\\b",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "DOCUMENT",
+   "group": "People and contact",
+   "summary": "Identity document number (ID card or passport).",
+   "usedFor": "Printed on the document and copied into HR, KYC, travel and onboarding records.",
+   "countries": [
+    "DE",
+    "ES",
+    "NL",
+    "PL"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "ID card (DE)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[CFGHJKLMNPRTVWXYZ0-9]{9}\\d?\\b",
+     "keywords": [
+      "personalausweis",
+      "personalausweisnummer",
+      "ausweisnummer",
+      "ausweis-nr",
+      "id card",
+      "identity card",
+      "id card number"
+     ]
+    },
+    {
+     "name": "Passport (DE)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[CFGHJKLMNPRTVWXYZ0-9]{9}\\b",
+     "keywords": [
+      "reisepass",
+      "reisepassnummer",
+      "passnummer",
+      "passport",
+      "passport number"
+     ]
+    },
+    {
+     "name": "Passport (ES)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[A-Z]{3}\\d{6}\\b",
+     "keywords": [
+      "pasaporte",
+      "número de pasaporte",
+      "nº de pasaporte",
+      "passport",
+      "passport number"
+     ]
+    },
+    {
+     "name": "Passport / ID card (NL)",
+     "country": "NL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[A-NP-Z]{2}[A-NP-Z0-9]{6}[0-9]\\b",
+     "keywords": [
+      "paspoort",
+      "paspoortnummer",
+      "identiteitskaart",
+      "documentnummer",
+      "id-kaart",
+      "passport",
+      "passport number",
+      "id card"
+     ]
+    },
+    {
+     "name": "ID card (PL)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[A-Z]{3}[ -]?\\d{6}\\b",
+     "keywords": [
+      "dowód osobisty",
+      "numer dowodu",
+      "seria i numer",
+      "dowód tożsamości",
+      "id card",
+      "id card number",
+      "identity card"
+     ]
+    },
+    {
+     "name": "Passport (PL)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[A-Z]{2}\\d{7}\\b",
+     "keywords": [
+      "paszport",
+      "numer paszportu",
+      "nr paszportu",
+      "passport",
+      "passport number"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "EMAIL",
+   "group": "People and contact",
+   "summary": "Email address.",
+   "usedFor": "Contact data in nearly every business system: customer, user and employee records, tickets, messages.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Email",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "none beyond the pattern",
+     "pattern": "[A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)*\\.[A-Za-z]{2,}",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "HETU",
+   "group": "People and contact",
+   "summary": "Finnish personal identity code (henkilötunnus, HETU), for example 131052-308T.",
+   "usedFor": "Used in Finland for tax, healthcare, banking and employment; identifies one person for life.",
+   "countries": [
+    "FI"
+   ],
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Personal ID (FI)",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "real date, individual number and the check character (number mod 31)",
+     "pattern": "\\b\\d{6}[-+A-FU-Y]\\d{3}[0-9A-FHJ-NPR-Y]\\b",
+     "keywords": []
+    },
+    {
+     "name": "Personal ID (FI)",
+     "country": "FI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "Finnish personal identity code check character and real date",
+     "pattern": "\\b\\d{6}[-+A-FU-Y]\\d{3}[0-9A-FHJ-NPR-Y]\\b",
+     "keywords": [
+      "henkilötunnus",
+      "hetu",
+      "syntymäaika",
+      "sosiaaliturvatunnus",
+      "personal identity code",
+      "national id",
+      "date of birth"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "NAME",
+   "group": "People and contact",
+   "summary": "Person name. Early detector, off by default.",
+   "usedFor": "Names of customers, employees and contacts in free text.",
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Person name",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "",
+     "check": "word list plus capitalisation; a first name alone is not a match",
+     "pattern": "a Finnish or English first name from an embedded list followed by one or two capitalised words, or a title (Mr, Mrs, Ms, Dr, Prof, Herra, Rouva, Tohtori) followed by a capitalised word",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "NATIONAL_ID",
+   "group": "People and contact",
+   "summary": "Government-issued personal identity number.",
+   "usedFor": "Used for tax, healthcare, banking, employment and social security; identifies one natural person for life.",
+   "countries": [
+    "ES",
+    "FR",
+    "IT",
+    "NL",
+    "PL",
+    "SE"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Personal ID (ES, DNI)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "check letter computed from the number (lookup table)",
+     "pattern": "\\b\\d{8}[- ]?[A-HJ-NP-TV-Z]\\b",
+     "keywords": [
+      "dni",
+      "documento nacional de identidad",
+      "national id"
+     ]
+    },
+    {
+     "name": "Personal ID (ES, NIE)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "national VAT checksum for ES (VIES format)",
+     "pattern": "(?i)\\b[XYZ][- ]?\\d{7}[- ]?[A-Z]\\b",
+     "keywords": [
+      "nie",
+      "número de identidad de extranjero",
+      "extranjero",
+      "tarjeta de residencia",
+      "foreigner number",
+      "foreigner id"
+     ]
+    },
+    {
+     "name": "Personal ID (FR)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "French social security number key (97 minus n mod 97)",
+     "pattern": "\\b[12] ?\\d{2} ?(?:0[1-9]|1[0-2]|[2-9]\\d) ?(?:\\d{2}|2[ABab]) ?\\d{3} ?\\d{3} ?\\d{2}\\b",
+     "keywords": [
+      "numéro de sécurité sociale",
+      "sécurité sociale",
+      "nir",
+      "numéro insee",
+      "carte vitale",
+      "social security number"
+     ]
+    },
+    {
+     "name": "Personal ID (IT)",
+     "country": "IT",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b[A-Z]{6}\\d{2}[ABCDEHLMPRST]\\d{2}[A-Z]\\d{3}[A-Z]\\b",
+     "keywords": [
+      "codice fiscale",
+      "cf",
+      "c.f.",
+      "tessera sanitaria",
+      "codice sanitario",
+      "tessera sanitaria nazionale",
+      "tax code",
+      "fiscal code",
+      "health card",
+      "tax id"
+     ]
+    },
+    {
+     "name": "Personal ID (NL)",
+     "country": "NL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "weighted modulus checksum over the digits",
+     "pattern": "\\b\\d{3}[. ]?\\d{3}[. ]?\\d{3}\\b",
+     "keywords": [
+      "bsn",
+      "burgerservicenummer",
+      "citizen service number"
+     ]
+    },
+    {
+     "name": "Personal ID (PL)",
+     "country": "PL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "PESEL checksum and a real birth date",
+     "pattern": "\\b\\d{11}\\b",
+     "keywords": [
+      "pesel",
+      "numer pesel",
+      "numer ewidencyjny",
+      "dowód osobisty",
+      "national id",
+      "personal id number"
+     ]
+    },
+    {
+     "name": "Personal ID (SE)",
+     "country": "SE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "medium",
+     "check": "Swedish personnummer Luhn check and a real date",
+     "pattern": "\\b(?:\\d{2})?\\d{6}[-+]?\\d{4}\\b",
+     "keywords": [
+      "personnummer",
+      "samordningsnummer",
+      "person-nr",
+      "födelsedatum",
+      "pnr",
+      "personal identity number",
+      "national id",
+      "social security number"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "PHONE",
+   "group": "People and contact",
+   "summary": "Telephone number in national or international form.",
+   "usedFor": "Mobile and landline numbers of people and companies; identifies a person or a subscription.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Phone",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "8 to 15 digits; not a date, not inside a hash or UUID; with country codes selected also the E.164 calling code and length",
+     "pattern": "\\+?\\d[\\d ().\\-]{5,}\\d",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "POSTAL",
+   "group": "People and contact",
+   "summary": "Postal code.",
+   "usedFor": "On its own weak, but in combination with other fields it narrows down where a person lives.",
+   "countries": [
+    "NL",
+    "SE"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Postal code (NL)",
+     "country": "NL",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b(?:NL-)?[1-9]\\d{3} ?[A-Z]{2}\\b",
+     "keywords": [
+      "postcode",
+      "postadres",
+      "bezoekadres",
+      "adres",
+      "postal code",
+      "zip"
+     ]
+    },
+    {
+     "name": "Postal code (SE)",
+     "country": "SE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{3} ?\\d{2}\\b",
+     "keywords": [
+      "postnummer",
+      "postadress",
+      "adress",
+      "postort",
+      "postal code",
+      "zip code",
+      "address"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "SOCIAL_SECURITY",
+   "group": "People and contact",
+   "summary": "Social security or insurance number.",
+   "usedFor": "Used for pensions, health insurance and employment records.",
+   "countries": [
+    "DE",
+    "ES"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Social security (DE)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{2} ?\\d{6} ?[A-Z] ?\\d{3}\\b",
+     "keywords": [
+      "rentenversicherungsnummer",
+      "versicherungsnummer",
+      "sozialversicherungsnummer",
+      "rv-nummer",
+      "sv-nummer",
+      "pension insurance number",
+      "social security number"
+     ]
+    },
+    {
+     "name": "Social security (ES)",
+     "country": "ES",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{2}[/ -]?\\d{8}[/ -]?\\d{2}\\b",
+     "keywords": [
+      "seguridad social",
+      "número de afiliación",
+      "afiliación",
+      "nuss",
+      "nº ss",
+      "social security number",
+      "social security"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "TAX_ID_PERSON",
+   "group": "People and contact",
+   "summary": "Personal tax identification number.",
+   "usedFor": "Used by tax authorities, employers and banks to report income and identify taxpayers.",
+   "countries": [
+    "DE",
+    "FI",
+    "FR"
+   ],
+   "defaultOn": false,
+   "rules": [
+    {
+     "name": "Tax ID (DE, IdNr)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "high",
+     "check": "German Steuer-ID check (MOD 11,10 and digit-repeat rule)",
+     "pattern": "\\b[1-9]\\d ?\\d{3} ?\\d{3} ?\\d{3}\\b",
+     "keywords": [
+      "steuer-id",
+      "steueridentifikationsnummer",
+      "steuerliche identifikationsnummer",
+      "identifikationsnummer",
+      "idnr",
+      "tax id",
+      "tax identification number",
+      "tin"
+     ]
+    },
+    {
+     "name": "Tax ID (DE, Steuernummer)",
+     "country": "DE",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b(?:\\d{2,3}/\\d{3,4}/\\d{4,5}(?: \\d)?|\\d{13})\\b",
+     "keywords": [
+      "steuernummer",
+      "st.-nr",
+      "steuer-nr",
+      "finanzamt",
+      "tax number",
+      "tax no"
+     ]
+    },
+    {
+     "name": "Tax ID (FI)",
+     "country": "FI",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{12}\\b",
+     "keywords": [
+      "veronumero",
+      "verotunnus",
+      "verokortti",
+      "verohallinto",
+      "tax number",
+      "individual tax number",
+      "tax id"
+     ]
+    },
+    {
+     "name": "Tax ID (FR)",
+     "country": "FR",
+     "stage": "Pre",
+     "defaultOn": false,
+     "confidence": "low",
+     "check": "format only (no checksum)",
+     "pattern": "\\b\\d{2} ?\\d{2} ?\\d{3} ?\\d{3} ?\\d{3}\\b",
+     "keywords": [
+      "numéro fiscal",
+      "numéro d'immatriculation fiscale",
+      "nif",
+      "numéro spi",
+      "spi",
+      "impots.gouv",
+      "tax identification number",
+      "tax number",
+      "tin"
+     ]
+    }
+   ]
+  },
+  {
+   "label": "API_KEY",
+   "group": "Secrets",
+   "summary": "API key of a well-known provider: OpenAI and Anthropic (sk-...), GitHub (ghp_...), Slack (xox...), Google (AIza...).",
+   "usedFor": "Gives programmatic access to a paid or private service.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "API key",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "known provider prefixes",
+     "pattern": "\\b(?:sk-(?:ant-|proj-)?[A-Za-z0-9_\\-]{20,}|gh[pousr]_[A-Za-z0-9]{36,}|xox[abprs]-[A-Za-z0-9\\-]{10,}|AIza[0-9A-Za-z_\\-]{35})",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "AWS_KEY",
+   "group": "Secrets",
+   "summary": "Amazon Web Services access key id.",
+   "usedFor": "Identifies an AWS account credential; together with the secret key it gives access to cloud resources.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "AWS key",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "AKIA or ASIA prefix plus 16 characters",
+     "pattern": "\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "JWT",
+   "group": "Secrets",
+   "summary": "JSON Web Token.",
+   "usedFor": "Bearer tokens for web APIs and single sign-on. A leaked token gives access until it expires.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "JWT",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "three dot-separated base64url parts starting with eyJ",
+     "pattern": "\\beyJ[A-Za-z0-9_\\-]{8,}\\.eyJ[A-Za-z0-9_\\-]{8,}\\.[A-Za-z0-9_\\-]{8,}",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "PRIVATE_KEY",
+   "group": "Secrets",
+   "summary": "PEM-encoded private key (RSA, EC, OpenSSH and similar).",
+   "usedFor": "Used for TLS, SSH and signing. Anyone holding it can impersonate the owner; it must never leave the machine.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Private key",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "PEM begin and end lines",
+     "pattern": "(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.+?-----END [A-Z ]*PRIVATE KEY-----",
+     "keywords": []
+    }
+   ]
+  },
+  {
+   "label": "SECRET",
+   "group": "Secrets",
+   "summary": "Value assigned to a key such as password, passwd, pwd, secret, token or api_key (also prefixed names such as db_password or client_secret).",
+   "usedFor": "Passwords and tokens in configuration files, scripts, logs and JSON payloads.",
+   "defaultOn": true,
+   "rules": [
+    {
+     "name": "Password / secret",
+     "country": "Any",
+     "stage": "Pre",
+     "defaultOn": true,
+     "confidence": "",
+     "check": "only the value is replaced, the key name stays; JSON, dict and key=value forms",
+     "pattern": "(?i)(?:\\b|_)(?:password|passwd|pwd|secret|token|api[_-]?key)\\b(?:\\\\?[\"'])?[ \\t]*[:=][ \\t]*(value in quotes, or up to the next space, quote, comma or semicolon)",
+     "keywords": []
+    },
+    {
+     "name": "Unknown secret (key word)",
+     "country": "Any",
+     "stage": "Post",
+     "defaultOn": false,
+     "confidence": "",
+     "check": "random-looking: under 2 characters per token (o200k_base tokenizer), or base64 that decodes to readable text; must also have a key word (key, secret, token, password, bearer and their translations in 12 languages) within 40 bytes before it; UUIDs, placeholders and earlier matches are skipped",
+     "pattern": "strings of 12 or more characters from A-Za-z0-9+/_.-!#$%^&*@~",
+     "keywords": []
+    },
+    {
+     "name": "Unknown secret (any)",
+     "country": "Any",
+     "stage": "Post",
+     "defaultOn": false,
+     "confidence": "",
+     "check": "same detection without the key-word requirement; flags more, and more wrongly (any random-looking string, such as an identifier)",
+     "pattern": "same as above",
+     "keywords": []
+    }
+   ]
+  }
+ ]
+}

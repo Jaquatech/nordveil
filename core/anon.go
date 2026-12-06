@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"time"
 
+	"github.com/Jaquatech/nordveil/internal/hyshys"
 	"github.com/Jaquatech/nordveil/internal/schema"
+	"github.com/Jaquatech/nordveil/internal/tags"
 	"github.com/Jaquatech/nordveil/internal/web"
 	"github.com/jackc/pgx/v5"
 )
@@ -36,9 +39,27 @@ func (c *statusCounts) set(code int, n int64) {
 	}
 }
 
+// tagCount says in how many records the values of a field hold a tag of the label. Known is false for a label
+// that is not in the HysHys catalogue.
+type tagCount struct {
+	Label    string `json:"label"`
+	Messages int64  `json:"messages"`
+	Known    bool   `json:"known"`
+}
+
+// leakCount says in how many records a failed or partly anonymized value matches the pattern of the detector
+// of the label. The pattern alone: the value may not be what it looks like.
+type leakCount struct {
+	Label    string `json:"label"`
+	Messages int64  `json:"messages"`
+}
+
 type anonField struct {
 	Name string `json:"name"`
 	statusCounts
+	WrongLabel int64       `json:"wrongLabel"` // values of only tags where some tag type is not expected
+	Labels     []tagCount  `json:"labels"`
+	Leaks      []leakCount `json:"leaks"`
 }
 
 type anonBucket struct {
@@ -103,7 +124,7 @@ func (s *Server) runAnon(ctx context.Context, def anonDef, now time.Time) (anonR
 	res := anonResult{Definition: p.def, RanAt: now.UTC().Truncate(time.Second).Format(time.RFC3339),
 		Fields: []anonField{}, Series: []anonBucket{}}
 	for _, name := range p.def.Fields {
-		res.Fields = append(res.Fields, anonField{Name: name})
+		res.Fields = append(res.Fields, anonField{Name: name, Labels: []tagCount{}, Leaks: []leakCount{}})
 	}
 
 	sql := p.spanSQL()
@@ -149,9 +170,50 @@ func (s *Server) runAnon(ctx context.Context, def anonDef, now time.Time) (anonR
 		res.Records.add(b.Records)
 		for i, name := range p.def.Fields {
 			res.Fields[i].add(b.Fields[name])
+			wrong, err := parseCount(l["w"+strconv.Itoa(i)])
+			if err != nil {
+				return res, err
+			}
+			res.Fields[i].WrongLabel += wrong
 		}
 	}
-	return res, nil
+
+	// One more query for the tag types and the possible leaks of every field.
+	sql = p.tagsSQL()
+	out, err = s.ch.Do(ctx, sql, p.params(sql), nil)
+	if err != nil {
+		return res, err
+	}
+	rows, err := eachLine[map[string]string](out)
+	if err != nil {
+		return res, err
+	}
+	return res, readTagRows(rows, res.Fields)
+}
+
+// readTagRows adds the rows of the tags query to the fields: the tag labels (known or not) and the leaks.
+func readTagRows(rows []map[string]string, fields []anonField) error {
+	for _, row := range rows {
+		i, err1 := strconv.Atoi(row["fi"])
+		kind, err2 := strconv.Atoi(row["kd"])
+		n, err3 := parseCount(row["n"])
+		if err1 != nil || err2 != nil || err3 != nil || i < 0 || i >= len(fields) {
+			return errors.New("tags query: unexpected answer")
+		}
+		label := row["lb"]
+		switch kind {
+		case kindTag:
+			_, known := hyshys.Lookup(label)
+			fields[i].Labels = append(fields[i].Labels, tagCount{Label: label, Messages: n, Known: known})
+		case kindLeak:
+			if len(fields[i].Leaks) < anonMaxLeaks {
+				fields[i].Leaks = append(fields[i].Leaks, leakCount{Label: label, Messages: n})
+			}
+		default:
+			return errors.New("tags query: unexpected answer")
+		}
+	}
+	return nil
 }
 
 func (c *statusCounts) add(o statusCounts) {
@@ -198,18 +260,19 @@ func readBucket(l map[string]string, p *anonPlan, bucket string) (anonBucket, er
 
 // runRequest is the body of POST /api/anon/run: a definition, or a template id with the few things to change.
 type runRequest struct {
-	TemplateID *int64          `json:"templateId"`
-	API        *string         `json:"api"`
-	Fields     []string        `json:"fields"`
-	Range      json.RawMessage `json:"range"` // absent keeps the template's range; null is all time
-	Bucket     *string         `json:"bucket"`
-	TZ         string          `json:"tz"`
+	TemplateID *int64              `json:"templateId"`
+	API        *string             `json:"api"`
+	Fields     []string            `json:"fields"`
+	Range      json.RawMessage     `json:"range"` // absent keeps the template's range; null is all time
+	Bucket     *string             `json:"bucket"`
+	TZ         string              `json:"tz"`
+	Expect     map[string][]string `json:"expect"` // ignored with a template: it keeps its own
 }
 
 // definition returns the definition to run. base is the template's definition, used when templateId is set.
 func (r runRequest) definition(base *anonDef) (anonDef, error) {
 	if base == nil {
-		def := anonDef{Fields: r.Fields, TZ: r.TZ}
+		def := anonDef{Fields: r.Fields, TZ: r.TZ, Expect: r.Expect}
 		if r.API != nil {
 			def.API = *r.API
 		}
@@ -241,6 +304,14 @@ func decodeRange(raw json.RawMessage, def *anonDef) error {
 	}
 	def.Range = rg
 	return nil
+}
+
+// labelsRoute answers GET /api/anon/labels: the HysHys catalogue. It never changes while the server runs.
+func labelsRoute(w http.ResponseWriter, _ *http.Request) {
+	// web.JSON forbids caching, so this reply is written here.
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "max-age=3600")
+	_ = json.NewEncoder(w).Encode(map[string]any{"source": hyshys.Source(), "labels": hyshys.Catalogue()})
 }
 
 // runAnonRoute answers POST /api/anon/run.
@@ -324,13 +395,38 @@ func checkRecordsBody(b recordsBody) (recordsFilter, error) {
 	return f, nil
 }
 
+// anonRecField is what the check found in one chosen field of a record: its status, the labels of the tags in
+// its value, and for a failed or partly anonymized value the personal data types that look present.
+type anonRecField struct {
+	Status   string       `json:"status"`
+	Labels   []string     `json:"labels"`
+	Detected []hyshys.Hit `json:"detected"`
+}
+
 // anonRecord is one stored record in the answer. This route is the one that returns record contents.
 type anonRecord struct {
-	ID         string            `json:"id"`
-	ReceivedAt string            `json:"receivedAt"`
-	Status     string            `json:"status"`
-	Fields     map[string]string `json:"fields"`
-	Data       json.RawMessage   `json:"data"`
+	ID         string                  `json:"id"`
+	ReceivedAt string                  `json:"receivedAt"`
+	Status     string                  `json:"status"`
+	Fields     map[string]anonRecField `json:"fields"`
+	Data       json.RawMessage         `json:"data"`
+}
+
+var tagPattern = regexp.MustCompile(tags.PlaceholderPattern)
+
+// describeField reads the labels and the detected personal data of a field value. The value is never kept:
+// only labels come out. Tags are taken out before detecting, so they are not mistaken for data.
+func describeField(status, value string) anonRecField {
+	f := anonRecField{Status: status, Labels: hyshys.TagLabels(value), Detected: []hyshys.Hit{}}
+	if f.Labels == nil {
+		f.Labels = []string{}
+	}
+	if status == "failed" || status == "partial" {
+		if hits := hyshys.Detect(tagPattern.ReplaceAllString(value, " ")); hits != nil {
+			f.Detected = hits
+		}
+	}
+	return f
 }
 
 // recordsAnonRoute answers POST /api/anon/records. It is the one route that returns stored records (admin only),
@@ -396,14 +492,20 @@ func readAnonRecords(out []byte, fields []string) ([]anonRecord, error) {
 			return nil, err
 		}
 		rec := anonRecord{ID: l["id"], ReceivedAt: time.UnixMilli(ms).UTC().Format(time.RFC3339Nano),
-			Fields: map[string]string{}, Data: json.RawMessage(l["raw"])}
+			Fields: map[string]anonRecField{}, Data: json.RawMessage(l["raw"])}
 		if rec.Status, err = codeName(l["rst"]); err != nil {
 			return nil, err
 		}
+		var data map[string]json.RawMessage
+		_ = json.Unmarshal(rec.Data, &data) // a record that is not an object has no field values to read
 		for i, name := range fields {
-			if rec.Fields[name], err = codeName(l["fc"+strconv.Itoa(i)]); err != nil {
+			status, err := codeName(l["fc"+strconv.Itoa(i)])
+			if err != nil {
 				return nil, err
 			}
+			var value string
+			_ = json.Unmarshal(data[name], &value) // not a string: no value to read
+			rec.Fields[name] = describeField(status, value)
 		}
 		records = append(records, rec)
 	}

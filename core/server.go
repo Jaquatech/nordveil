@@ -73,6 +73,7 @@ func (s *Server) apiRoutes() []apiRoute {
 		{"PUT /api/dashboards/{id}", builderRoles, s.updateDashboard},
 		{"DELETE /api/dashboards/{id}", builderRoles, s.deleteDashboard},
 		// The anonymization check: counts only, except /records, which returns stored records (see AGENTS.md).
+		{"GET /api/anon/labels", adminOnly, labelsRoute},
 		{"POST /api/anon/run", adminOnly, s.runAnonRoute},
 		{"POST /api/anon/records", adminOnly, s.recordsAnonRoute},
 		{"GET /api/anon/templates", adminOnly, s.listTemplates},

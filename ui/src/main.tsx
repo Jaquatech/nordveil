@@ -4,6 +4,7 @@ import { api, setUnauthorizedHandler, type Account } from "./api";
 import { AnonCompare } from "./AnonCompare";
 import { AnonEditor } from "./AnonEditor";
 import { AnonPage } from "./AnonPage";
+import { AnonRules } from "./AnonRules";
 import { AnonSaved } from "./AnonSaved";
 import { ApiBuilder, ApiEdit } from "./ApiBuilder";
 import { ApiDetail } from "./ApiDetail";
@@ -39,6 +40,7 @@ type Route =
   | { page: "users" }
   | { page: "anon" }
   | { page: "anon-new" }
+  | { page: "anon-rules" }
   | { page: "anon-template"; id: number }
   | { page: "anon-run"; id: number }
   | { page: "anon-compare"; a: number; b: number };
@@ -54,7 +56,7 @@ function safeDecode(text: string): string {
 // parseRoute reads #/dashboards, #/dashboards/new, #/dashboards/{id}/edit and #/dashboards/{id}, #/apis,
 // #/apis/new, #/apis/{slug}/edit, #/apis/{slug}/quality and #/apis/{slug}, #/reports, #/reports/new and
 // #/reports/{id}, #/users, and #/anon, #/anon/new, #/anon/templates/{id}, #/anon/runs/{id} and
-// #/anon/compare?a=ID&b=ID. Any other hash shows the dashboards, the first page.
+// #/anon/compare?a=ID&b=ID, #/anon/rules. Any other hash shows the dashboards, the first page.
 export function parseRoute(hash: string): Route {
   const d = /^#\/dashboards(?:\/(.+))?$/.exec(hash);
   if (d) {
@@ -78,6 +80,7 @@ export function parseRoute(hash: string): Route {
     const [, path, query] = n;
     if (path === undefined) return { page: "anon" };
     if (path === "new") return { page: "anon-new" };
+    if (path === "rules") return { page: "anon-rules" };
     const tpl = /^templates\/(\d+)$/.exec(path);
     if (tpl) return { page: "anon-template", id: Number(tpl[1]) };
     const run = /^runs\/(\d+)$/.exec(path);
@@ -126,6 +129,7 @@ function allowed(route: Route, role: Account["role"]): boolean {
     case "users":
     case "anon":
     case "anon-new":
+    case "anon-rules":
     case "anon-template":
     case "anon-run":
     case "anon-compare":
@@ -205,6 +209,7 @@ function App() {
         {shown.page === "users" && <UsersPage />}
         {shown.page === "anon" && <AnonPage />}
         {shown.page === "anon-new" && <AnonEditor key="new" templateId={null} />}
+        {shown.page === "anon-rules" && <AnonRules />}
         {shown.page === "anon-template" && <AnonEditor key={`t${shown.id}`} templateId={shown.id} />}
         {shown.page === "anon-run" && <AnonSaved key={shown.id} id={shown.id} />}
         {shown.page === "anon-compare" && <AnonCompare key={`${shown.a}-${shown.b}`} a={shown.a} b={shown.b} />}

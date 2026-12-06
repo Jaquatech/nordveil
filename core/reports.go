@@ -141,7 +141,7 @@ func (p *reportPlan) value(raw *string, cnt int64) (*string, error) {
 func paramsFor(sql string, all map[string]string) map[string]string {
 	out := map[string]string{"max_execution_time": reportQueryTimeout}
 	for k, v := range all {
-		if strings.Contains(sql, "{"+strings.TrimPrefix(k, "param_")+":String}") {
+		if strings.Contains(sql, "{"+strings.TrimPrefix(k, "param_")+":") {
 			out[k] = v
 		}
 	}

@@ -1,5 +1,7 @@
 import type { Api, AnonBucketName, RangeUnit } from "./api";
 import { BUCKET_CHOICES, declaredFields, MAX_FIELDS, releasedApis, type AnonForm, type RangeMode } from "./anonModel";
+import { AnonExpect } from "./AnonExpect";
+import { withExpect } from "./hysModel";
 import { MAX_LAST, RANGE_UNITS } from "./reportModel";
 
 const MODES: { value: RangeMode; label: string }[] = [
@@ -8,7 +10,18 @@ const MODES: { value: RangeMode; label: string }[] = [
   { value: "between", label: "Between dates" },
 ];
 
-// AnonControls are the controls of a check: API, fields, date range and the time grouping.
+function ExpectControl({ form, name, onChange }: { form: AnonForm; name: string; onChange: (next: AnonForm) => void }) {
+  return (
+    <AnonExpect
+      field={name}
+      value={form.expect[name] ?? []}
+      onChange={(labels) => onChange({ ...form, expect: withExpect(form.expect, name, labels) })}
+    />
+  );
+}
+
+// AnonControls are the controls of a check: API, fields (each with its expected tag types), date range and the
+// time grouping.
 export function AnonControls({
   form,
   apis,
@@ -26,7 +39,11 @@ export function AnonControls({
   const full = form.fields.length >= MAX_FIELDS;
 
   const toggle = (name: string, on: boolean) =>
-    onChange({ ...form, fields: on ? [...form.fields, name] : form.fields.filter((n) => n !== name) });
+    onChange({
+      ...form,
+      fields: on ? [...form.fields, name] : form.fields.filter((n) => n !== name),
+      expect: on ? form.expect : withExpect(form.expect, name, []),
+    });
 
   return (
     <div className="stack">
@@ -58,19 +75,24 @@ export function AnonControls({
         {fields.map((f) => {
           const on = form.fields.includes(f.name);
           return (
-            <label key={f.name} className="check">
-              <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggle(f.name, e.target.checked)} />
-              <span className="mono">{f.name}</span>
-              {!f.reportable && <span className="badge tag">not reportable</span>}
-            </label>
+            <div key={f.name}>
+              <label className="check">
+                <input type="checkbox" checked={on} disabled={!on && full} onChange={(e) => toggle(f.name, e.target.checked)} />
+                <span className="mono">{f.name}</span>
+                {!f.reportable && <span className="badge tag">not reportable</span>}
+              </label>
+              {on && <ExpectControl form={form} name={f.name} onChange={onChange} />}
+            </div>
           );
         })}
         {missing.map((name) => (
-          <label key={name} className="check">
-            <input type="checkbox" checked onChange={() => toggle(name, false)} />
-            <span className="mono">{name}</span>
-            <span className="badge fail">not in this API</span>
-          </label>
+          <div key={name}>
+            <label className="check">
+              <input type="checkbox" checked onChange={() => toggle(name, false)} />
+              <span className="mono">{name}</span>
+              <span className="badge fail">not in this API</span>
+            </label>
+          </div>
         ))}
       </fieldset>
 

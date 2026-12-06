@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
-import { api, errorText, type AnonDef, type AnonRecord, type AnonResult } from "./api";
+import { api, errorText, type AnonDef, type AnonRecord, type AnonResult, type HysLabel } from "./api";
 import { ErrorText } from "./common";
 import { bucketName, filterCounts, MESSAGE_TABS, statusInfo, type MessageFilter } from "./anonModel";
+import { explainDetected, expectText, labelMap, NOT_IN_CATALOGUE, unexpectedLabels } from "./hysModel";
+import { useCatalogue } from "./useCatalogue";
 
 const PAGE = 50;
 
@@ -13,6 +15,23 @@ function StatusPill({ status }: { status: AnonRecord["status"] }) {
       {s.label}
     </span>
   );
+}
+
+// explain says in words why the fields of a message fail: the rule of each leak that was detected, and the tag
+// types that were not expected. Only labels and catalogue text, never a value.
+function explain(r: AnonRecord, known: Map<string, HysLabel>, expect: AnonDef["expect"]): { field: string; text: string }[] {
+  const lines: { field: string; text: string }[] = [];
+  for (const [field, f] of Object.entries(r.fields)) {
+    for (const d of f.detected) {
+      const entry = known.get(d.label);
+      if (entry) lines.push({ field, text: explainDetected(entry, d.checked) });
+    }
+    const unexpected = unexpectedLabels(f.labels, expect?.[field]);
+    if (unexpected.length > 0) {
+      lines.push({ field, text: `Unexpected tag type: expected ${expectText(expect?.[field])}, found ${unexpected.join(", ")}.` });
+    }
+  }
+  return lines;
 }
 
 // AnonMessages lists the stored messages with one status, 50 per page. It loads only when it is shown and when
@@ -35,6 +54,7 @@ export function AnonMessages({
   const [error, setError] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const counts = filterCounts(result, filter.field, filter.bucket);
+  const known = labelMap(useCatalogue().catalogue);
 
   useEffect(() => setPage(0), [filter.status, filter.field, filter.bucket]);
 
@@ -111,7 +131,9 @@ export function AnonMessages({
               </tr>
             </thead>
             <tbody>
-              {data.records.map((r) => (
+              {data.records.map((r) => {
+                const lines = explain(r, known, definition.expect);
+                return (
                 <Fragment key={r.id}>
                   <tr>
                     <td>{new Date(r.receivedAt).toLocaleString()}</td>
@@ -119,9 +141,19 @@ export function AnonMessages({
                       <StatusPill status={r.status} />
                     </td>
                     <td>
-                      {Object.entries(r.fields).map(([name, status]) => (
+                      {Object.entries(r.fields).map(([name, f]) => (
                         <span key={name} className="field-status">
-                          <span className="mono">{name}</span> <StatusPill status={status} />
+                          <span className="mono">{name}</span> <StatusPill status={f.status} />
+                          {f.labels.map((label) => (
+                            <span key={label} className="badge tag-chip" title={known.get(label)?.summary ?? NOT_IN_CATALOGUE}>
+                              {label}
+                            </span>
+                          ))}
+                          {f.detected.map((d) => (
+                            <span key={d.label} className="badge tag" title={known.get(d.label)?.summary}>
+                              Leak: {d.label}, {d.checked ? "checked" : "pattern only"}
+                            </span>
+                          ))}
                         </span>
                       ))}
                     </td>
@@ -135,6 +167,19 @@ export function AnonMessages({
                       </button>
                     </td>
                   </tr>
+                  {lines.length > 0 && (
+                    <tr>
+                      <td colSpan={4}>
+                        <ul className="explain">
+                          {lines.map((line, i) => (
+                            <li key={i}>
+                              <span className="mono">{line.field}</span> {line.text}
+                            </li>
+                          ))}
+                        </ul>
+                      </td>
+                    </tr>
+                  )}
                   {open === r.id && (
                     <tr>
                       <td colSpan={4}>
@@ -143,7 +188,8 @@ export function AnonMessages({
                     </tr>
                   )}
                 </Fragment>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
