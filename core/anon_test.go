@@ -228,6 +228,60 @@ func TestAnonTimeWithQuoteStaysAParameter(t *testing.T) {
 
 func strPtr(s string) *string { return &s }
 
+// topColumns splits the outermost SELECT list of sql at depth-0 commas.
+func topColumns(t *testing.T, sql string) []string {
+	t.Helper()
+	rest := strings.TrimPrefix(sql, "SELECT ")
+	var cols []string
+	depth, start := 0, 0
+	for i := 0; i < len(rest); i++ {
+		switch {
+		case rest[i] == '(':
+			depth++
+		case rest[i] == ')':
+			depth--
+		case depth == 0 && rest[i] == ',':
+			cols = append(cols, strings.TrimSpace(rest[start:i]))
+			start = i + 1
+		case depth == 0 && strings.HasPrefix(rest[i:], " FROM "):
+			return append(cols, strings.TrimSpace(rest[start:i]))
+		}
+	}
+	t.Fatalf("no FROM in %s", sql)
+	return nil
+}
+
+// ClickHouse's JSONEachRow writes numbers as numbers, and the reader decodes every column as a string,
+// so every top-level column must be text, and the buckets must be ordered as numbers.
+func TestAnonSQLColumnsAreText(t *testing.T) {
+	def := anonDefOf("email")
+	def.TZ = "Europe/Helsinki"
+	p, err := buildAnon(def, anonFields, anonNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, count := p.recordsSQL(recordsFilter{status: "failed", limit: 50})
+	for name, sql := range map[string]string{"span": p.spanSQL(), "series": p.seriesSQL("day"), "list": list, "count": count} {
+		cols := topColumns(t, sql)
+		if len(cols) == 0 {
+			t.Errorf("%s: no columns", name)
+		}
+		for _, c := range cols {
+			if !strings.HasPrefix(c, "toString(") {
+				t.Errorf("%s: column not wrapped in toString: %s", name, c)
+			}
+		}
+	}
+	series := p.seriesSQL("day")
+	if strings.Contains(series, " AS bs") || strings.Contains(series, "GROUP BY b ") || strings.Contains(series, "ORDER BY b ") {
+		t.Errorf("series orders by the text column: %s", series)
+	}
+	order := series[strings.Index(series, "ORDER BY "):]
+	if !strings.HasPrefix(order, "ORDER BY toUnixTimestamp(") {
+		t.Errorf("series is not ordered by the numeric bucket start: %s", order)
+	}
+}
+
 func TestChooseBucket(t *testing.T) {
 	first := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
