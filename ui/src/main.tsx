@@ -1,6 +1,10 @@
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, setUnauthorizedHandler, type Account } from "./api";
+import { AnonCompare } from "./AnonCompare";
+import { AnonEditor } from "./AnonEditor";
+import { AnonPage } from "./AnonPage";
+import { AnonSaved } from "./AnonSaved";
 import { ApiBuilder, ApiEdit } from "./ApiBuilder";
 import { ApiDetail } from "./ApiDetail";
 import { ApisPage } from "./ApisPage";
@@ -32,7 +36,12 @@ type Route =
   | { page: "reports" }
   | { page: "report-new" }
   | { page: "report"; id: number }
-  | { page: "users" };
+  | { page: "users" }
+  | { page: "anon" }
+  | { page: "anon-new" }
+  | { page: "anon-template"; id: number }
+  | { page: "anon-run"; id: number }
+  | { page: "anon-compare"; a: number; b: number };
 
 function safeDecode(text: string): string {
   try {
@@ -44,7 +53,8 @@ function safeDecode(text: string): string {
 
 // parseRoute reads #/dashboards, #/dashboards/new, #/dashboards/{id}/edit and #/dashboards/{id}, #/apis,
 // #/apis/new, #/apis/{slug}/edit, #/apis/{slug}/quality and #/apis/{slug}, #/reports, #/reports/new and
-// #/reports/{id}, and #/users. Any other hash shows the dashboards, the first page.
+// #/reports/{id}, #/users, and #/anon, #/anon/new, #/anon/templates/{id}, #/anon/runs/{id} and
+// #/anon/compare?a=ID&b=ID. Any other hash shows the dashboards, the first page.
 export function parseRoute(hash: string): Route {
   const d = /^#\/dashboards(?:\/(.+))?$/.exec(hash);
   if (d) {
@@ -63,6 +73,23 @@ export function parseRoute(hash: string): Route {
     return { page: "reports" };
   }
   if (hash === "#/users") return { page: "users" };
+  const n = /^#\/anon(?:\/([^?]+))?(?:\?(.*))?$/.exec(hash);
+  if (n) {
+    const [, path, query] = n;
+    if (path === undefined) return { page: "anon" };
+    if (path === "new") return { page: "anon-new" };
+    const tpl = /^templates\/(\d+)$/.exec(path);
+    if (tpl) return { page: "anon-template", id: Number(tpl[1]) };
+    const run = /^runs\/(\d+)$/.exec(path);
+    if (run) return { page: "anon-run", id: Number(run[1]) };
+    if (path === "compare") {
+      const params = new URLSearchParams(query ?? "");
+      const a = Number(params.get("a"));
+      const b = Number(params.get("b"));
+      if (Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0) return { page: "anon-compare", a, b };
+    }
+    return { page: "anon" };
+  }
   const m = /^#\/apis(?:\/(.+))?$/.exec(hash);
   if (!m) return { page: "dashboards" };
   if (m[1] === undefined) return { page: "list" };
@@ -79,6 +106,7 @@ function sectionOf(route: Route): Section {
   if (route.page.startsWith("dashboard")) return "dashboards";
   if (route.page === "reports" || route.page.startsWith("report")) return "reports";
   if (route.page === "users") return "users";
+  if (route.page.startsWith("anon")) return "anon";
   return "apis";
 }
 
@@ -96,6 +124,11 @@ function allowed(route: Route, role: Account["role"]): boolean {
     case "detail":
     case "quality":
     case "users":
+    case "anon":
+    case "anon-new":
+    case "anon-template":
+    case "anon-run":
+    case "anon-compare":
       return isAdmin(role);
     default:
       return true;
@@ -170,6 +203,11 @@ function App() {
             <ReportEditor key={shown.id} id={shown.id} />
           ))}
         {shown.page === "users" && <UsersPage />}
+        {shown.page === "anon" && <AnonPage />}
+        {shown.page === "anon-new" && <AnonEditor key="new" templateId={null} />}
+        {shown.page === "anon-template" && <AnonEditor key={`t${shown.id}`} templateId={shown.id} />}
+        {shown.page === "anon-run" && <AnonSaved key={shown.id} id={shown.id} />}
+        {shown.page === "anon-compare" && <AnonCompare key={`${shown.a}-${shown.b}`} a={shown.a} b={shown.b} />}
       </Shell>
     </SessionContext.Provider>
   );

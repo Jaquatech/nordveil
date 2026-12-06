@@ -51,3 +51,24 @@ CREATE TABLE IF NOT EXISTS sessions (
     expires_at  timestamptz NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- Anonymization checks: templates (a check to run again) and saved results (counts only, no record values).
+-- Saved results have no foreign key to apis, so the history survives an API delete.
+CREATE TABLE IF NOT EXISTS anon_templates (
+    id          bigserial PRIMARY KEY,
+    name        text NOT NULL,
+    api_slug    text NOT NULL REFERENCES apis(slug) ON DELETE CASCADE,
+    definition  jsonb NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS anon_runs (
+    id           bigserial PRIMARY KEY,
+    name         text NOT NULL,
+    template_id  bigint,
+    api_slug     text NOT NULL,
+    definition   jsonb NOT NULL,
+    result       jsonb NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
