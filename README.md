@@ -23,7 +23,9 @@ Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volu
 
 On the **Reports** page, **New report** builds a report on a released API: choose what to show (count, or sum, average, minimum or maximum of a number field), group it by a field or by time (day, week, month or year), filter it, limit it to a date range, and pick a chart. The preview updates as you change it, and can also refresh every 5 seconds to 5 minutes. Save it to come back to it later. **Export CSV** downloads the result on screen as a semicolon-separated file.
 
-On the **Dashboards** page, **New dashboard** puts saved reports side by side as tiles. Add a report, choose half or full width, and set how often the tiles update (off, 5 s, 30 s, 1 min or 5 min). The view can show all time or only today, the last 7 days or the last 30 days; that choice is not saved.
+A report's date range has three modes. **Fixed dates** uses a from and/or to time. **Last N** counts back from each run: N minutes, hours, days, weeks or months (up to 10000). **Follow the dashboard** uses the range of the dashboard the report sits on; on its own, the report, its preview and its CSV show all time.
+
+On the **Dashboards** page, **New dashboard** puts saved reports side by side as tiles. Add a report, choose half or full width, and set how often the tiles update (off, 5 s, 30 s, 1 min or 5 min). The date range picker offers all time, quick presets (last hour, 24 hours, 7, 30 or 90 days), any "last N" or two dates. Reports that follow the dashboard use its range. **Apply to all reports** applies it to every report on the dashboard, and then a tile's own range is replaced. A tile says when its range comes from the dashboard. Viewers can change the range for their visit; the range and the checkbox are saved only by a reporter or an administrator, in the dashboard editor, as the default when the dashboard opens.
 
 Open http://localhost:6100 and sign in with `ADMIN_USER` and `ADMIN_PASSWORD` from `deploy\.env`. Create an API, release it, create a client token, and watch records arrive.
 

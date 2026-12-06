@@ -85,9 +85,11 @@ export function ReportEditor({ id }: { id: number | null }) {
 
   const fields = reportFields(apis.find((a) => a.slug === form.api));
   const def = buildDef(form, fields);
+  // A following range has no dashboard here, so the preview and its CSV use all time. The saved report keeps it.
+  const shown = def !== null && def.range?.follow ? { ...def, range: null } : def;
   // The JSON text is the run key: the preview runs again only when the definition really changes.
-  const query = def === null ? null : JSON.stringify(def);
-  const run = def === null ? null : (signal: AbortSignal) => api.runReport(def, signal);
+  const query = shown === null ? null : JSON.stringify(shown);
+  const run = shown === null ? null : (signal: AbortSignal) => api.runReport(shown, signal);
   const name = form.name.trim();
   const group = findField(fields, form.group) ?? null;
   const measure = findField(fields, form.measure);

@@ -9,12 +9,21 @@ import {
   type TileWidth,
 } from "./api";
 import { ErrorText, go } from "./common";
-import { MAX_TILES, REFRESH_OPTIONS } from "./dashboardModel";
+import {
+  choiceFromRange,
+  choiceRange,
+  MAX_TILES,
+  REFRESH_OPTIONS,
+  type RangeChoice,
+} from "./dashboardModel";
+import { RangePicker } from "./RangePicker";
 
 // The dashboard as it is being edited. Nothing is saved until "Save dashboard".
 interface Draft {
   name: string;
   refreshSeconds: number;
+  range: RangeChoice; // the saved default range; opening the dashboard starts from it
+  override: boolean; // apply the range to every report, not only the reports that follow it
   tiles: DashboardTile[];
 }
 
@@ -39,8 +48,14 @@ export function DashboardEditor({ id }: { id: number | null }) {
         setAddId(list[0]?.id ?? null);
         setDraft(
           dash === null
-            ? { name: "", refreshSeconds: 30, tiles: [] }
-            : { name: dash.name, refreshSeconds: dash.definition.refreshSeconds, tiles: dash.definition.tiles },
+            ? { name: "", refreshSeconds: 30, range: { kind: "all" }, override: false, tiles: [] }
+            : {
+                name: dash.name,
+                refreshSeconds: dash.definition.refreshSeconds,
+                range: choiceFromRange(dash.definition.range ?? null),
+                override: dash.definition.override ?? false,
+                tiles: dash.definition.tiles,
+              },
         );
       },
       (err: unknown) => {
@@ -72,7 +87,12 @@ export function DashboardEditor({ id }: { id: number | null }) {
   const name = draft.name.trim();
   const chosen = reports.find((r) => r.id === addId);
   const full = draft.tiles.length >= MAX_TILES;
-  const definition: DashboardDef = { refreshSeconds: draft.refreshSeconds, tiles: draft.tiles };
+  const definition: DashboardDef = {
+    refreshSeconds: draft.refreshSeconds,
+    range: choiceRange(draft.range),
+    override: draft.override,
+    tiles: draft.tiles,
+  };
   const change = (next: (d: Draft) => Draft) => setDraft((d) => (d === null ? d : next(d)));
 
   function addTile() {
@@ -157,6 +177,17 @@ export function DashboardEditor({ id }: { id: number | null }) {
             ))}
           </select>
         </label>
+
+        <RangePicker
+          choice={draft.range}
+          onChoice={(range) => change((d) => ({ ...d, range }))}
+          override={draft.override}
+          onOverride={(override) => change((d) => ({ ...d, override }))}
+        />
+        <p className="hint">
+          The default date range when the dashboard opens. Reports that follow the dashboard use it; with "Apply to all
+          reports" every report does.
+        </p>
 
         <div className="field">
           <span>Tiles</span>

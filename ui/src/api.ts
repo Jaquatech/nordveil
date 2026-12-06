@@ -196,8 +196,18 @@ export interface DashboardTile {
   width: TileWidth;
 }
 
+// DashboardRange is the saved date range of a dashboard: last (relative, counted from each run) or from and/or to
+// (RFC 3339). null is all time. override applies it to every report, not only the reports that follow it.
+export interface DashboardRange {
+  last?: LastRange | null;
+  from?: string | null;
+  to?: string | null;
+}
+
 export interface DashboardDef {
   refreshSeconds: number; // 0 is off
+  range: DashboardRange | null;
+  override: boolean;
   tiles: DashboardTile[];
 }
 
@@ -214,13 +224,30 @@ export type Bucket = "day" | "week" | "month" | "year";
 export type FilterOp = "eq" | "ne" | "in" | "gte" | "lte";
 export type ChartKind = "bar" | "line" | "table" | "number";
 
+export type RangeUnit = "minute" | "hour" | "day" | "week" | "month";
+
+// LastRange is "the last n units", counted from each run.
+export interface LastRange {
+  n: number;
+  unit: RangeUnit;
+}
+
+// RangeDef is a report's date range: one mode, fixed (from and/or to), last, or follow (the dashboard's range).
+export interface RangeDef {
+  field: string;
+  from?: string | null;
+  to?: string | null;
+  last?: LastRange | null;
+  follow?: boolean;
+}
+
 export interface ReportDef {
   api: string;
   tz: string;
   measure: { op: MeasureOp; field: string };
   groupBy: { field: string; bucket?: Bucket } | null;
   filters: { field: string; op: FilterOp; values: string[] }[];
-  range: { field: string; from: string | null; to: string | null } | null;
+  range: RangeDef | null;
   chart: ChartKind;
 }
 
@@ -234,7 +261,7 @@ export interface SavedReport {
 // RunBody is what a saved report run may change. Absent keeps the saved value; range null removes it.
 export interface RunBody {
   tz?: string;
-  range?: NonNullable<ReportDef["range"]> | null;
+  range?: RangeDef | null;
 }
 
 export interface ReportRow {
