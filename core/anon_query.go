@@ -244,7 +244,8 @@ func (p *anonPlan) bucketStartSQL(bucket string) string {
 // seriesSQL counts per bucket, in one pass: record statuses and the four counts of each field.
 // Columns: b (bucket start, Unix seconds), t (total), r0..r3 (record status codes), f<i>_<code>.
 func (p *anonPlan) seriesSQL(bucket string) string {
-	cols := []string{p.bucketStartSQL(bucket) + " AS bs", "toString(bs) AS b", "toString(count()) AS t"}
+	start := p.bucketStartSQL(bucket) // numeric; grouped and sorted as a number, output only as text
+	cols := []string{"toString(" + start + ") AS b", "toString(count()) AS t"}
 	for code := range codeNames {
 		cols = append(cols, fmt.Sprintf("toString(countIf(st = %d)) AS r%d", code, code))
 	}
@@ -254,7 +255,7 @@ func (p *anonPlan) seriesSQL(bucket string) string {
 		}
 	}
 	return "SELECT " + strings.Join(cols, ", ") + " FROM (" + p.inner(false, nil) +
-		") GROUP BY bs ORDER BY bs FORMAT JSONEachRow"
+		") GROUP BY " + start + " ORDER BY " + start + " FORMAT JSONEachRow"
 }
 
 // recordsFilter says which records to list: those whose status (or the status of one field) is status.
@@ -281,7 +282,7 @@ func (p *anonPlan) recordsSQL(f recordsFilter) (list, count string) {
 	}
 	cond := fmt.Sprintf("%s = %d", col, slices.Index(codeNames, f.status))
 	inner := p.inner(true, extra)
-	cols := []string{"toString(record_id) AS id", "toString(toUnixTimestamp64Milli(received_at)) AS ms", "toString(st) AS rst", "raw"}
+	cols := []string{"toString(record_id) AS id", "toString(toUnixTimestamp64Milli(received_at)) AS ms", "toString(st) AS rst", "toString(raw) AS raw"}
 	for i := range p.codes {
 		cols = append(cols, fmt.Sprintf("toString(c%d) AS fc%d", i, i))
 	}
