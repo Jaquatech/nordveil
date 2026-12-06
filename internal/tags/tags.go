@@ -6,7 +6,11 @@ import (
 	"sort"
 )
 
-var placeholder = regexp.MustCompile(`<[A-Z][A-Z0-9_]*_[0-9]+>`)
+// PlaceholderPattern is the placeholder regular expression (RE2, so ClickHouse reads it too). The anonymization
+// check in core embeds it in SQL, so a later change to what counts as a placeholder is made here only.
+const PlaceholderPattern = `<[A-Z][A-Z0-9_]*_[0-9]+>`
+
+var placeholder = regexp.MustCompile(PlaceholderPattern)
 
 // Contains reports whether the text holds a placeholder.
 func Contains(s string) bool { return placeholder.MatchString(s) }

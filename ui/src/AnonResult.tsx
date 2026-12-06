@@ -1,0 +1,108 @@
+import { useMemo, useState } from "react";
+import type { AnonResult as Result, AnonStatus } from "./api";
+import { fillBuckets, type FilledBucket, type MessageFilter } from "./anonModel";
+import { AnonChart, AnonLegend } from "./AnonChart";
+import { AnonFields } from "./AnonFields";
+import { AnonMessages } from "./AnonMessages";
+import { AnonSummary } from "./AnonSummary";
+
+// AnonResult is the result area of a check: headline, over time, per field and the messages. The maker, the
+// saved result page and the compare page share it. saved tells the message list that counts may be old.
+// Give it a key that changes with the result, so its choices start again for a new result.
+export function AnonResult({ result, saved }: { result: Result; saved: boolean }) {
+  const [mode, setMode] = useState<"count" | "percent">("count");
+  const [chartField, setChartField] = useState<string | null>(null);
+  const [showMessages, setShowMessages] = useState(false);
+  const [filter, setFilter] = useState<MessageFilter>({ status: "failed", field: null, bucket: null });
+  const items = useMemo(() => fillBuckets(result.series, result.bucket), [result]);
+
+  function pickField(field: string, status: AnonStatus) {
+    setFilter({ status, field, bucket: null });
+    setShowMessages(true);
+  }
+
+  function pickBucket(item: FilledBucket) {
+    setFilter((f) => ({ ...f, bucket: f.bucket?.label === item.label ? null : item }));
+    setShowMessages(true);
+  }
+
+  return (
+    <div className="preview">
+      <section className="panel">
+        <AnonSummary total={result.total} counts={result.records} />
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Over time</h2>
+          <div className="toggle-row">
+            <div className="toggle-row" role="group" aria-label="Chart values">
+              {(["count", "percent"] as const).map((m) => (
+                <button
+                  key={m}
+                  className={mode === m ? "btn small" : "btn quiet small"}
+                  aria-pressed={mode === m}
+                  onClick={() => setMode(m)}
+                >
+                  {m === "count" ? "Count" : "Percent"}
+                </button>
+              ))}
+            </div>
+            <select
+              aria-label="Fields in the chart"
+              value={chartField ?? ""}
+              onChange={(e) => setChartField(e.target.value === "" ? null : e.target.value)}
+            >
+              <option value="">All selected fields</option>
+              {result.fields.map((f) => (
+                <option key={f.name} value={f.name}>
+                  {f.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {items.length === 0 ? (
+          <p className="hint">No messages in this range.</p>
+        ) : (
+          <>
+            <AnonChart
+              items={items}
+              mode={mode}
+              field={chartField}
+              selected={filter.bucket?.label ?? null}
+              onSelect={pickBucket}
+            />
+            <AnonLegend />
+            <p className="hint">Each column is one {result.bucket}. Click a column to list its messages.</p>
+          </>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>Per field</h2>
+        <AnonFields fields={result.fields} onPick={pickField} />
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Messages</h2>
+          <button className="btn quiet small" aria-expanded={showMessages} onClick={() => setShowMessages(!showMessages)}>
+            {showMessages ? "Hide messages" : "Show messages"}
+          </button>
+        </div>
+        {showMessages ? (
+          <AnonMessages
+            result={result}
+            definition={result.definition}
+            filter={filter}
+            saved={saved}
+            onFilter={setFilter}
+          />
+        ) : (
+          <p className="hint">The list of messages loads when you open it.</p>
+        )}
+      </section>
+    </div>
+  );
+}

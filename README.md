@@ -35,6 +35,10 @@ On an API's page you can also:
 - **Revoke** a client token. It stops working within 5 seconds.
 - **Delete** the API. This removes it, its client tokens and all its records permanently.
 
+## Anonymization check
+
+Admins open **Anonymization** to see how well personal fields are anonymized. **New check** picks a released API, some of its fields (up to 20), a date range and a time grouping. **Run check** counts the messages whose chosen fields hold only placeholder tags such as `<EMAIL_1>` (Anonymized), a tag plus other text (Partly anonymized), no tag (Not anonymized), or nothing at all (Fields missing). The result shows the totals, a chart over time, the counts per field and, on request, the stored messages of one status. **That list shows stored messages: values that failed anonymization can contain personal data.** **Save as template** keeps the check to run again on a new range or another API. **Save results** keeps the counts only (up to 500), and two saved results can be compared. `scripts\smoke-anon.ps1` checks this end to end against a running stack.
+
 ## Users and roles
 
 An administrator adds people on the **Users** page, with one of three roles:

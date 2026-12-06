@@ -126,6 +126,29 @@ pre.code{background:var(--ink);color:#e4edff;border-radius:12px;padding:1rem;ove
 .check{display:flex;align-items:center;gap:.5rem;margin:.4rem 0}
 .check input{width:auto}
 
+/* Anonymization check: .statbar (100% stacked bar), .statlist, .legend, .chip, .warning, .spinner, .diff.good/.bad,
+   .badge.status (status with a colour dot), fieldset.field for the field checklist */
+.statbar{display:flex;gap:2px;height:28px;border-radius:8px;overflow:hidden;background:#eef1f6}
+.statbar.small{height:10px;min-width:120px;border-radius:5px}
+.statbar span{display:block;height:100%;min-width:2px}
+.statlist,.legend{list-style:none;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem}
+.statlist li,.legend li{display:flex;align-items:center;gap:.45rem}
+.statlist i,.legend i,.badge.status i,i.dot{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
+.badge.status{display:inline-flex;align-items:center;gap:.35rem;background:#fff;border:1px solid var(--line);color:var(--ink);font-weight:600}
+.field-status{display:inline-flex;align-items:center;gap:.35rem;margin-right:.9rem}
+.statcell{min-width:140px}
+.chart .chart-selected{fill:rgb(37 99 217/.1)}
+.chart-tip{white-space:nowrap}
+.chip{font:inherit;font-size:.88rem;cursor:pointer;background:var(--ice);color:var(--blue);border:1px solid #bccbe3;border-radius:99px;padding:.15rem .75rem}
+.warning{background:#fff1d6;color:#7a5200;border-radius:10px;padding:.55rem .8rem}
+.spinner{display:inline-block;width:.9em;height:.9em;border:2px solid rgb(255 255 255/.5);border-top-color:#fff;border-radius:50%;vertical-align:-.1em;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.diff{font-weight:650;color:var(--slate)}
+.diff.good{color:#12684a}
+.diff.bad{color:var(--red)}
+fieldset.field{border:0;min-width:0}
+fieldset.field legend{color:var(--ink);font-weight:600;font-size:.9rem;margin-bottom:.3rem}
+
 @media (max-width:980px){.split,.editor,.dash-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){
   .shell{grid-template-columns:minmax(0,1fr)}

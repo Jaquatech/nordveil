@@ -161,7 +161,128 @@ export const api = {
   updateDashboard: (id: number, name: string, definition: DashboardDef) =>
     request<SavedDashboard>("PUT", `/api/dashboards/${id}`, { name, definition }),
   deleteDashboard: (id: number) => request<void>("DELETE", `/api/dashboards/${id}`),
+  // The anonymization check (admin only). Everything returns counts, except anonRecords: it returns stored messages.
+  runAnon: (body: AnonDef | AnonTemplateRun, signal?: AbortSignal) =>
+    request<AnonResult>("POST", "/api/anon/run", body, signal),
+  anonRecords: (body: AnonRecordsBody, signal?: AbortSignal) =>
+    request<{ total: number; records: AnonRecord[] }>("POST", "/api/anon/records", body, signal),
+  async listAnonTemplates(): Promise<AnonTemplate[]> {
+    return (await request<{ templates: AnonTemplate[] }>("GET", "/api/anon/templates")).templates;
+  },
+  createAnonTemplate: (name: string, definition: AnonDef) =>
+    request<AnonTemplate>("POST", "/api/anon/templates", { name, definition }),
+  updateAnonTemplate: (id: number, name: string, definition: AnonDef) =>
+    request<AnonTemplate>("PUT", `/api/anon/templates/${id}`, { name, definition }),
+  deleteAnonTemplate: (id: number) => request<void>("DELETE", `/api/anon/templates/${id}`),
+  async listAnonRuns(): Promise<AnonRunSummary[]> {
+    return (await request<{ results: AnonRunSummary[] }>("GET", "/api/anon/runs")).results;
+  },
+  saveAnonRun: (name: string, templateId: number | null, definition: AnonDef) =>
+    request<{ id: number }>("POST", "/api/anon/runs", { name, templateId, definition }),
+  getAnonRun: (id: number) => request<AnonSaved>("GET", `/api/anon/runs/${id}`),
+  deleteAnonRun: (id: number) => request<void>("DELETE", `/api/anon/runs/${id}`),
 };
+
+// Anonymization check. The shapes follow core/anon.go. A record is "ok" when a field holds only placeholder tags,
+// "partial" with a tag and other text, "failed" with no tag, "missing" when absent, null or empty.
+export type AnonStatus = "ok" | "partial" | "failed" | "missing";
+export type AnonBucketName = "auto" | "hour" | "day" | "week" | "month";
+
+export interface AnonCounts {
+  ok: number;
+  partial: number;
+  failed: number;
+  missing: number;
+}
+
+// AnonRange: null is all time; last is relative to the run; from and/or to is fixed. A resolved range has a to.
+export interface AnonRange {
+  last?: LastRange | null;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface AnonDef {
+  api: string;
+  fields: string[];
+  range: AnonRange | null;
+  bucket: AnonBucketName;
+  tz: string;
+}
+
+// AnonTemplateRun runs a template, changing only the api, range or bucket that are given.
+export interface AnonTemplateRun {
+  templateId: number;
+  api?: string;
+  range?: AnonRange | null;
+  bucket?: AnonBucketName;
+}
+
+export interface AnonBucketRow {
+  from: string;
+  to: string;
+  label: string;
+  total: number;
+  records: AnonCounts;
+  fields: Record<string, AnonCounts>;
+}
+
+export interface AnonResult {
+  definition: AnonDef;
+  ranAt: string;
+  total: number;
+  records: AnonCounts;
+  fields: ({ name: string } & AnonCounts)[];
+  bucket: Exclude<AnonBucketName, "auto">;
+  series: AnonBucketRow[];
+}
+
+export interface AnonTemplate {
+  id: number;
+  name: string;
+  api: string;
+  definition: AnonDef;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AnonRunSummary {
+  id: number;
+  name: string;
+  api: string;
+  templateId: number | null;
+  createdAt: string;
+  total: number;
+  records: AnonCounts;
+}
+
+export interface AnonSaved {
+  id: number;
+  name: string;
+  api: string;
+  templateId: number | null;
+  createdAt: string;
+  definition: AnonDef;
+  result: AnonResult;
+}
+
+export interface AnonRecordsBody {
+  definition: AnonDef;
+  status: AnonStatus;
+  field?: string;
+  from?: string;
+  to?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface AnonRecord {
+  id: string;
+  receivedAt: string;
+  status: AnonStatus;
+  fields: Record<string, AnonStatus>;
+  data: unknown;
+}
 
 // Data quality. The shapes follow core/quality.go. Counts and percentages only, never a record value.
 export interface QualityField {
