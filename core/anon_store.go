@@ -74,7 +74,7 @@ func (s *Server) checkTemplateBody(w http.ResponseWriter, r *http.Request) (temp
 	}
 	// Stored as chosen: the range stays relative or fixed, with the normal bucket and time zone.
 	stored := in.Definition
-	stored.Bucket, stored.TZ = p.def.Bucket, p.def.TZ
+	stored.Bucket, stored.TZ, stored.Expect = p.def.Bucket, p.def.TZ, p.def.Expect
 	definition, err := json.Marshal(stored)
 	if err != nil {
 		fail(w, "encode template", err)

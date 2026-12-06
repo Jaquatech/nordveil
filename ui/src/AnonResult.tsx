@@ -3,10 +3,14 @@ import type { AnonResult as Result, AnonStatus } from "./api";
 import { fillBuckets, type FilledBucket, type MessageFilter } from "./anonModel";
 import { AnonChart, AnonLegend } from "./AnonChart";
 import { AnonFields } from "./AnonFields";
+import { AnonLeaks } from "./AnonLeaks";
 import { AnonMessages } from "./AnonMessages";
 import { AnonSummary } from "./AnonSummary";
+import { AnonTags } from "./AnonTags";
+import { useCatalogue } from "./useCatalogue";
 
-// AnonResult is the result area of a check: headline, over time, per field and the messages. The maker, the
+// AnonResult is the result area of a check: headline, over time, per field, tags and rules, possible leaks and the
+// messages. The maker, the
 // saved result page and the compare page share it. saved tells the message list that counts may be old.
 // Give it a key that changes with the result, so its choices start again for a new result.
 export function AnonResult({ result, saved }: { result: Result; saved: boolean }) {
@@ -15,6 +19,7 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
   const [showMessages, setShowMessages] = useState(false);
   const [filter, setFilter] = useState<MessageFilter>({ status: "failed", field: null, bucket: null });
   const items = useMemo(() => fillBuckets(result.series, result.bucket), [result]);
+  const { catalogue } = useCatalogue();
 
   function pickField(field: string, status: AnonStatus) {
     setFilter({ status, field, bucket: null });
@@ -82,6 +87,19 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
       <section className="panel">
         <h2>Per field</h2>
         <AnonFields fields={result.fields} onPick={pickField} />
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Tags and rules</h2>
+          <a href="#/anon/rules">HysHys rules</a>
+        </div>
+        <AnonTags fields={result.fields} expect={result.definition.expect} catalogue={catalogue} />
+      </section>
+
+      <section className="panel">
+        <h2>Possible leaks</h2>
+        <AnonLeaks fields={result.fields} catalogue={catalogue} />
       </section>
 
       <section className="panel">

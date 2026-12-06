@@ -79,6 +79,7 @@ export function AnonPage() {
           <p className="sub">Check how many messages have their personal fields replaced by placeholder tags.</p>
         </div>
         <div className="actions">
+          <a href="#/anon/rules">HysHys rules</a>
           <button className="btn" onClick={() => go("#/anon/new")}>
             New check
           </button>

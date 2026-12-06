@@ -9,6 +9,7 @@ import type {
   Field,
   RangeUnit,
 } from "./api";
+import { MAX_EXPECT } from "./hysModel";
 import { MAX_LAST, toLocalInput, toRFC3339 } from "./reportModel";
 
 // The anonymization check: statuses, percentages, chart math, and the form that becomes a definition.
@@ -190,6 +191,7 @@ export interface AnonForm {
   from: string; // datetime-local
   to: string;
   bucket: AnonBucketName;
+  expect: Record<string, string[]>; // per chosen field the expected tag types; no entry is any
 }
 
 export const BUCKET_CHOICES: { value: AnonBucketName; label: string }[] = [
@@ -217,7 +219,18 @@ export function newAnonForm(apis: Api[]): AnonForm {
     .filter((f) => !f.reportable)
     .map((f) => f.name)
     .slice(0, MAX_FIELDS);
-  return { api: api?.slug ?? "", fields: preselected, mode: "all", lastN: "7", unit: "day", from: "", to: "", bucket: "auto" };
+  return { api: api?.slug ?? "", fields: preselected, mode: "all", lastN: "7", unit: "day", from: "", to: "", bucket: "auto", expect: {} };
+}
+
+// expectOf keeps the expected tag types of the chosen fields that have some, each list within the limit.
+function expectOf(form: AnonForm): Record<string, string[]> | null {
+  const out: Record<string, string[]> = {};
+  for (const name of form.fields) {
+    const labels = form.expect[name] ?? [];
+    if (labels.length > MAX_EXPECT) return null;
+    if (labels.length > 0) out[name] = labels;
+  }
+  return out;
 }
 
 export function browserZone(): string {
@@ -228,6 +241,9 @@ export function browserZone(): string {
 export function buildAnonDef(form: AnonForm): AnonDef | null {
   if (form.api === "" || form.fields.length < 1 || form.fields.length > MAX_FIELDS) return null;
   const def: AnonDef = { api: form.api, fields: form.fields, range: null, bucket: form.bucket, tz: browserZone() };
+  const expect = expectOf(form);
+  if (expect === null) return null;
+  if (Object.keys(expect).length > 0) def.expect = expect;
   if (form.mode === "last") {
     const n = Number(form.lastN);
     if (!Number.isInteger(n) || n < 1 || n > MAX_LAST) return null;
@@ -254,6 +270,7 @@ export function formFromAnonDef(def: AnonDef): AnonForm {
     from: "",
     to: "",
     bucket: def.bucket,
+    expect: def.expect ?? {},
   };
   const rg = def.range;
   if (rg?.last) return { ...form, mode: "last", lastN: String(rg.last.n), unit: rg.last.unit };

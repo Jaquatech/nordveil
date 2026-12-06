@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Jaquatech/nordveil/internal/hyshys"
 	"github.com/Jaquatech/nordveil/internal/schema"
 	"github.com/Jaquatech/nordveil/internal/tags"
 )
@@ -16,8 +17,14 @@ import (
 const (
 	anonMaxFields    = 20  // fields in one check
 	anonMaxBuckets   = 400 // buckets in one chart; a finer bucket than this is made coarser
+	anonMaxExpect    = 10  // expected tag types of one field
+	anonMaxTagLabels = 30  // tag types listed per field in a result
+	anonMaxLeaks     = 12  // possible personal data types listed per field in a result
 	anonQueryTimeout = "60"
 )
+
+// anonLabelPattern finds the label of a tag: the group is greedy, so TAX_ID_PERSON is one label.
+const anonLabelPattern = `<([A-Z][A-Z0-9_]*)_[0-9]+>`
 
 // Codes of one field of one record, as the SQL below computes them.
 const (
@@ -39,12 +46,50 @@ type anonRange struct {
 }
 
 // anonDef is the definition of a check, as sent to the run route and stored in templates and saved results.
+// Expect names, per chosen field, the tag types (HysHys labels) the field should hold; absent is any.
 type anonDef struct {
-	API    string     `json:"api"`
-	Fields []string   `json:"fields"`
-	Range  *anonRange `json:"range"`
-	Bucket string     `json:"bucket"`
-	TZ     string     `json:"tz"`
+	API    string              `json:"api"`
+	Fields []string            `json:"fields"`
+	Range  *anonRange          `json:"range"`
+	Bucket string              `json:"bucket"`
+	TZ     string              `json:"tz"`
+	Expect map[string][]string `json:"expect,omitempty"`
+}
+
+// checkExpect checks the expected tag types against the chosen fields and the catalogue, and returns them
+// without duplicates and without empty lists (an empty list means any tag type). Errors name fields and labels.
+func checkExpect(expect map[string][]string, fields []string) (map[string][]string, error) {
+	names := make([]string, 0, len(expect))
+	for name := range expect {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	var out map[string][]string
+	for _, name := range names {
+		if !slices.Contains(fields, name) {
+			return nil, badReport("expect: field %q is not one of the chosen fields", name)
+		}
+		var labels []string
+		for _, label := range expect[name] {
+			if _, ok := hyshys.Lookup(label); !ok {
+				return nil, badReport("expect: field %q: tag type %q is not in the HysHys catalogue", name, label)
+			}
+			if !slices.Contains(labels, label) {
+				labels = append(labels, label)
+			}
+		}
+		if len(labels) > anonMaxExpect {
+			return nil, badReport("expect: field %q: at most %d tag types", name, anonMaxExpect)
+		}
+		if len(labels) == 0 {
+			continue
+		}
+		if out == nil {
+			out = map[string][]string{}
+		}
+		out[name] = labels
+	}
+	return out, nil
 }
 
 // bucketOrder lists the time buckets from fine to coarse.
@@ -56,7 +101,9 @@ type anonPlan struct {
 	loc   *time.Location
 	qb    *queryBuilder
 	where []string
+	fps   []string // parameter placeholder of each field name
 	codes []string // SQL of the code of each field, in definition order
+	wrong []string // SQL of 1 when the value is only tags and some are not expected, else 0, per field
 }
 
 // checkAnonRange checks a range against the run time and returns its absolute bounds. A nil from is open.
@@ -142,6 +189,10 @@ func buildAnon(def anonDef, released []schema.Field, now time.Time) (*anonPlan, 
 		return nil, err
 	}
 
+	if def.Expect, err = checkExpect(def.Expect, def.Fields); err != nil {
+		return nil, err
+	}
+
 	resolved := &anonRange{To: ptr(to.UTC().Format(time.RFC3339Nano))}
 	if def.Range != nil && def.Range.To != nil {
 		resolved.To = def.Range.To
@@ -161,10 +212,32 @@ func buildAnon(def anonDef, released []schema.Field, now time.Time) (*anonPlan, 
 		p.where = append(p.where, "received_at >= "+q.timeParam(*from))
 	}
 	p.where = append(p.where, "received_at < "+q.timeParam(to))
-	for _, name := range def.Fields {
-		p.codes = append(p.codes, anonCodeSQL(q.add(name)))
+	for i, name := range def.Fields {
+		fp := q.add(name)
+		expect := ""
+		if labels := def.Expect[name]; len(labels) > 0 {
+			expect = q.addArray("expect"+strconv.Itoa(i), labels)
+		}
+		p.fps = append(p.fps, fp)
+		p.codes = append(p.codes, anonCodeSQL(fp, expect))
+		p.wrong = append(p.wrong, anonWrongSQL(fp, expect))
 	}
 	return p, nil
+}
+
+// escapeParam doubles the backslashes of a pattern: ClickHouse reads a String parameter as escaped text, where
+// a single backslash starts an escape sequence (\b would become a backspace).
+func escapeParam(s string) string { return strings.ReplaceAll(s, `\`, `\\`) }
+
+// addArray adds a list of strings as an Array(String) parameter with the given name.
+func (q *queryBuilder) addArray(name string, values []string) string {
+	quote := strings.NewReplacer(`\`, `\\`, `'`, `\'`)
+	items := make([]string, len(values))
+	for i, v := range values {
+		items[i] = "'" + quote.Replace(v) + "'"
+	}
+	q.values["param_"+name] = "[" + strings.Join(items, ",") + "]"
+	return "{" + name + ":Array(String)}"
 }
 
 func ptr[T any](v T) *T { return &v }
@@ -174,18 +247,42 @@ func (q *queryBuilder) timeParam(t time.Time) string {
 	return "toDateTime64(" + q.add(clockTime(t)) + ", 3, 'UTC')"
 }
 
-// anonCodeTemplate classifies one field of a record: 0 missing (absent, null or empty), 1 ok (only tags),
-// 2 partial (a tag and other text), 3 failed (no tag; a value that is not a string is failed).
+// anonCodeTemplate classifies one field of a record: 0 missing (absent, null or empty), 1 ok (only tags, and
+// every tag of an expected type when the field has an expected list), 2 partial (a tag and other text, or only
+// tags where some type is not expected), 3 failed (no tag; a value that is not a string is failed).
 // JSONExtractString decodes escapes such as <, so the match sees the real text.
 const anonCodeTemplate = `multiIf(
 NOT JSONHas(raw, @F@) OR JSONType(raw, @F@) = 'Null' OR (JSONType(raw, @F@) = 'String' AND trimBoth(JSONExtractString(raw, @F@)) = ''), 0,
-JSONType(raw, @F@) = 'String' AND match(JSONExtractString(raw, @F@), '^\\s*(@TAG@\\s*)+$'), 1,
+JSONType(raw, @F@) = 'String' AND match(JSONExtractString(raw, @F@), '^\\s*(@TAG@\\s*)+$'), @ONLY@,
 JSONType(raw, @F@) = 'String' AND match(JSONExtractString(raw, @F@), '@TAG@'), 2,
 3)`
 
+// anonOnlyTags is the condition that a field holds only tags.
+const anonOnlyTags = `JSONType(raw, @F@) = 'String' AND match(JSONExtractString(raw, @F@), '^\\s*(@TAG@\\s*)+$')`
+
+// anonExpected is true when every tag in the field has a label of the expected list (an Array(String) placeholder).
+const anonExpected = `arrayAll(l -> has(@E@, l), extractAll(JSONExtractString(raw, @F@), '` + anonLabelPattern + `'))`
+
+// anonSQL fills in the field name placeholder fp, and the expected list placeholder expect ("" for any tag type).
+func anonSQL(template, fp, expect string) string {
+	only := "1"
+	if expect != "" {
+		only = "if(" + anonExpected + ", 1, 2)"
+	}
+	filled := strings.Replace(template, "@ONLY@", only, 1)
+	return strings.NewReplacer("@F@", fp, "@E@", expect, "@TAG@", tags.PlaceholderPattern).Replace(filled)
+}
+
 // anonCodeSQL is the code of the field named by the parameter placeholder fp.
-func anonCodeSQL(fp string) string {
-	return strings.NewReplacer("@F@", fp, "@TAG@", tags.PlaceholderPattern).Replace(anonCodeTemplate)
+func anonCodeSQL(fp, expect string) string { return anonSQL(anonCodeTemplate, fp, expect) }
+
+// anonWrongSQL is 1 when the field holds only tags and some tag is not of an expected type; always 0 without an
+// expected list.
+func anonWrongSQL(fp, expect string) string {
+	if expect == "" {
+		return "0"
+	}
+	return "toUInt8(" + anonSQL(anonOnlyTags+" AND NOT "+anonExpected, fp, expect) + ")"
 }
 
 // recordStatus is the status of a record from the array cs of its field codes: all missing is missing, else any
@@ -203,6 +300,9 @@ func (p *anonPlan) inner(withRaw bool, extra []string) string {
 	for i, code := range p.codes {
 		names[i] = "c" + strconv.Itoa(i)
 		cols = append(cols, code+" AS "+names[i])
+		if !withRaw {
+			cols = append(cols, p.wrong[i]+" AS w"+strconv.Itoa(i))
+		}
 	}
 	cols = append(cols, "["+strings.Join(names, ", ")+"] AS cs", recordStatus+" AS st")
 	where := append(slices.Clone(p.where), extra...)
@@ -242,7 +342,8 @@ func (p *anonPlan) bucketStartSQL(bucket string) string {
 }
 
 // seriesSQL counts per bucket, in one pass: record statuses and the four counts of each field.
-// Columns: b (bucket start, Unix seconds), t (total), r0..r3 (record status codes), f<i>_<code>.
+// Columns: b (bucket start, Unix seconds), t (total), r0..r3 (record status codes), f<i>_<code>, and w<i> (values
+// of field i that are only tags with an unexpected type).
 func (p *anonPlan) seriesSQL(bucket string) string {
 	start := p.bucketStartSQL(bucket) // numeric; grouped and sorted as a number, output only as text
 	cols := []string{"toString(" + start + ") AS b", "toString(count()) AS t"}
@@ -253,9 +354,45 @@ func (p *anonPlan) seriesSQL(bucket string) string {
 		for code := range codeNames {
 			cols = append(cols, fmt.Sprintf("toString(countIf(c%d = %d)) AS f%d_%d", i, code, i, code))
 		}
+		cols = append(cols, fmt.Sprintf("toString(countIf(w%d = 1)) AS w%d", i, i))
 	}
 	return "SELECT " + strings.Join(cols, ", ") + " FROM (" + p.inner(false, nil) +
 		") GROUP BY " + start + " ORDER BY " + start + " FORMAT JSONEachRow"
+}
+
+// Kinds of a row of the tags query.
+const (
+	kindTag  = 1 // a tag label found in an ok or partial value
+	kindLeak = 2 // a detector whose pattern matches a failed or partial value
+)
+
+// tagsSQL counts, in one pass over the matching records, per field and kind (tag or leak) and label, how many
+// records have it: the tag labels in ok and partial values, and the detectors whose candidate pattern matches a
+// partial or failed value (with the tags taken out). Labels and patterns are parameters. The most frequent
+// anonMaxTagLabels rows per field and kind are kept. Columns: fi (field position), kd (kind), lb (label), n.
+func (p *anonPlan) tagsSQL() string {
+	q := p.qb
+	detectors := hyshys.DetectorLabels()
+	patterns := hyshys.SQLPatterns()
+	var scan, perField []string
+	for i := range p.codes {
+		c, s := "c"+strconv.Itoa(i), "s"+strconv.Itoa(i)
+		scan = append(scan, c, "JSONExtractString(raw, "+p.fps[i]+") AS "+s)
+		leaks := make([]string, len(detectors))
+		for j, label := range detectors {
+			leaks[j] = fmt.Sprintf("if(%s IN (2, 3) AND match(%s, %s), %s, '')", c,
+				"replaceRegexpAll("+s+", '"+tags.PlaceholderPattern+"', ' ')", q.add(escapeParam(patterns[label])), q.add(label))
+		}
+		perField = append(perField, fmt.Sprintf(
+			"arrayMap(l -> (toUInt8(%[1]d), toUInt8(%[2]d), l), if(%[3]s IN (1, 2), arrayDistinct(extractAll(%[4]s, '%[5]s')), [])), "+
+				"arrayMap(x -> (toUInt8(%[1]d), toUInt8(%[6]d), x), arrayFilter(x -> x != '', [%[7]s]))",
+			i, kindTag, c, s, anonLabelPattern, kindLeak, strings.Join(leaks, ", ")))
+	}
+	return "SELECT toString(t.1) AS fi, toString(t.2) AS kd, toString(t.3) AS lb, toString(count()) AS n FROM (" +
+		"SELECT arrayJoin(arrayConcat(" + strings.Join(perField, ", ") + ")) AS t FROM (" +
+		"SELECT " + strings.Join(scan, ", ") + " FROM (" + p.inner(true, nil) + "))) " +
+		"GROUP BY t.1, t.2, t.3 ORDER BY t.1, t.2, count() DESC, t.3 LIMIT " + strconv.Itoa(anonMaxTagLabels) +
+		" BY t.1, t.2 FORMAT JSONEachRow"
 }
 
 // recordsFilter says which records to list: those whose status (or the status of one field) is status.

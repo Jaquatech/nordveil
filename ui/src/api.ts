@@ -166,6 +166,7 @@ export const api = {
     request<AnonResult>("POST", "/api/anon/run", body, signal),
   anonRecords: (body: AnonRecordsBody, signal?: AbortSignal) =>
     request<{ total: number; records: AnonRecord[] }>("POST", "/api/anon/records", body, signal),
+  anonLabels: () => request<HysCatalogue>("GET", "/api/anon/labels"),
   async listAnonTemplates(): Promise<AnonTemplate[]> {
     return (await request<{ templates: AnonTemplate[] }>("GET", "/api/anon/templates")).templates;
   },
@@ -208,6 +209,7 @@ export interface AnonDef {
   range: AnonRange | null;
   bucket: AnonBucketName;
   tz: string;
+  expect?: Record<string, string[]>; // per chosen field the tag types it should hold; absent is any
 }
 
 // AnonTemplateRun runs a template, changing only the api, range or bucket that are given.
@@ -227,12 +229,33 @@ export interface AnonBucketRow {
   fields: Record<string, AnonCounts>;
 }
 
+// AnonTagCount: in how many messages the values of a field hold a tag of the label. known is false for a label that
+// is not in the HysHys catalogue. AnonLeak: in how many messages a failed or partly anonymized value matches the
+// pattern of the detector of the label.
+export interface AnonTagCount {
+  label: string;
+  messages: number;
+  known: boolean;
+}
+
+export interface AnonLeak {
+  label: string;
+  messages: number;
+}
+
+// The three lists are missing from results saved before the HysHys rules.
+export type AnonFieldResult = { name: string } & AnonCounts & {
+    wrongLabel?: number;
+    labels?: AnonTagCount[];
+    leaks?: AnonLeak[];
+  };
+
 export interface AnonResult {
   definition: AnonDef;
   ranAt: string;
   total: number;
   records: AnonCounts;
-  fields: ({ name: string } & AnonCounts)[];
+  fields: AnonFieldResult[];
   bucket: Exclude<AnonBucketName, "auto">;
   series: AnonBucketRow[];
 }
@@ -276,12 +299,47 @@ export interface AnonRecordsBody {
   offset: number;
 }
 
+// AnonRecordField: the status of a field, the tag labels in its value, and (failed or partial values) the personal
+// data types that look present. checked: a check such as a checksum also passed; false is the pattern only.
+export interface AnonRecordField {
+  status: AnonStatus;
+  labels: string[];
+  detected: { label: string; checked: boolean }[];
+}
+
 export interface AnonRecord {
   id: string;
   receivedAt: string;
   status: AnonStatus;
-  fields: Record<string, AnonStatus>;
+  fields: Record<string, AnonRecordField>;
   data: unknown;
+}
+
+// The HysHys rule catalogue, as core/anon.go serves it (GET /api/anon/labels).
+export interface HysRule {
+  name: string;
+  country: string;
+  stage: string;
+  defaultOn: boolean;
+  confidence: string; // empty for a built-in rule
+  check: string;
+  pattern: string;
+  keywords: string[];
+}
+
+export interface HysLabel {
+  label: string;
+  group: string;
+  summary: string;
+  usedFor: string;
+  countries?: string[];
+  defaultOn: boolean;
+  rules: HysRule[];
+}
+
+export interface HysCatalogue {
+  source: string;
+  labels: HysLabel[];
 }
 
 // Data quality. The shapes follow core/quality.go. Counts and percentages only, never a record value.
