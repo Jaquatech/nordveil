@@ -1,8 +1,23 @@
-import type { Api, Bucket, ChartKind, Field, FieldType, FilterOp, MeasureOp, ReportDef } from "./api";
+import type { Api, Bucket, ChartKind, Field, FieldType, FilterOp, MeasureOp, RangeUnit, ReportDef } from "./api";
 
 // The report form and the rules that turn it into a report definition. Pure: no React here.
 
 export const RECEIVED = "$received";
+
+// MAX_LAST is the most units a "last N" range counts. core refuses more.
+export const MAX_LAST = 10000;
+
+// RANGE_UNITS are the units of a "last N" range.
+export const RANGE_UNITS: { value: RangeUnit; label: string }[] = [
+  { value: "minute", label: "minutes" },
+  { value: "hour", label: "hours" },
+  { value: "day", label: "days" },
+  { value: "week", label: "weeks" },
+  { value: "month", label: "months" },
+];
+
+// RangeMode is how a report's date range is chosen: fixed dates, the last N units, or the dashboard's range.
+export type RangeMode = "fixed" | "last" | "follow";
 
 export interface FilterRow {
   id: number;
@@ -20,8 +35,11 @@ export interface Form {
   bucket: Bucket;
   filters: FilterRow[];
   range: string; // "" for no date range
-  from: string; // datetime-local
-  to: string; // datetime-local
+  mode: RangeMode;
+  from: string; // datetime-local, fixed mode
+  to: string; // datetime-local, fixed mode
+  lastN: string; // as typed, last mode
+  lastUnit: RangeUnit;
   chart: ChartKind;
 }
 
@@ -109,7 +127,22 @@ export function effectiveChart(form: Form, fields: Field[]): ChartKind {
 export function newForm(apis: Api[]): Form {
   const first = apis.find((a) => a.releasedFields !== null);
   return forApi(
-    { name: "", api: "", op: "count", measure: "", group: "", bucket: "day", filters: [], range: "", from: "", to: "", chart: "bar" },
+    {
+      name: "",
+      api: "",
+      op: "count",
+      measure: "",
+      group: "",
+      bucket: "day",
+      filters: [],
+      range: "",
+      mode: "fixed",
+      from: "",
+      to: "",
+      lastN: "7",
+      lastUnit: "day",
+      chart: "bar",
+    },
     apis,
     first?.slug ?? "",
   );
@@ -128,8 +161,11 @@ export function forApi(form: Form, apis: Api[], slug: string): Form {
     bucket: "day",
     filters: [],
     range: "",
+    mode: "fixed",
     from: "",
     to: "",
+    lastN: "7",
+    lastUnit: "day",
     chart: chartFor(form.chart, isTimeField(findField(fields, firstText))),
   };
 }
@@ -139,6 +175,13 @@ function valueText(f: { op: FilterOp; values: string[] }, field: Field | undefin
   if (f.op === "in") return f.values.join(", ");
   const v = f.values[0] ?? "";
   return field?.type === "datetime" ? toLocalInput(v) : v;
+}
+
+// rangeMode is the mode a saved range was made in. A range with no mode reads as fixed.
+function rangeMode(range: ReportDef["range"]): RangeMode {
+  if (range?.follow) return "follow";
+  if (range?.last) return "last";
+  return "fixed";
 }
 
 // formFromDef reads a saved definition back into the form.
@@ -156,8 +199,11 @@ export function formFromDef(name: string, def: ReportDef, fields: Field[]): Form
       return { id: rowIds, field: f.field, op: f.op, value: valueText(f, findField(fields, f.field)) };
     }),
     range: def.range?.field ?? "",
+    mode: rangeMode(def.range),
     from: toLocalInput(def.range?.from ?? ""),
     to: toLocalInput(def.range?.to ?? ""),
+    lastN: String(def.range?.last?.n ?? 7),
+    lastUnit: def.range?.last?.unit ?? "day",
     chart: chartFor(def.chart, isTimeField(findField(fields, group))),
   };
 }
@@ -200,7 +246,13 @@ export function buildDef(form: Form, fields: Field[]): ReportDef | null {
   }
 
   let range: ReportDef["range"] = null;
-  if (form.range) {
+  if (form.range && form.mode === "follow") {
+    range = { field: form.range, follow: true };
+  } else if (form.range && form.mode === "last") {
+    const n = Number(form.lastN);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LAST) return null;
+    range = { field: form.range, last: { n, unit: form.lastUnit } };
+  } else if (form.range) {
     const from = toRFC3339(form.from);
     const to = toRFC3339(form.to);
     if (from !== null || to !== null) range = { field: form.range, from, to };

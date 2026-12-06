@@ -17,10 +17,52 @@ const maxTiles = 24
 // refreshOptions are the refresh intervals a dashboard may use, in seconds. 0 is off.
 var refreshOptions = []int{0, 5, 30, 60, 300}
 
-// dashboardDef is what a dashboard shows: how often its tiles reload, and the tiles in order.
+// dashboardDef is what a dashboard shows: how often its tiles reload, its saved date range and the tiles in order.
+// Override applies the range to every report, not only the reports that follow the dashboard.
 type dashboardDef struct {
-	RefreshSeconds int    `json:"refreshSeconds"`
-	Tiles          []tile `json:"tiles"`
+	RefreshSeconds int             `json:"refreshSeconds"`
+	Range          *dashboardRange `json:"range"`
+	Override       bool            `json:"override"`
+	Tiles          []tile          `json:"tiles"`
+}
+
+// dashboardRange is a saved date range of a dashboard: relative (last) or fixed (from and/or to, RFC 3339).
+// It has no field: each report says which of its own datetime fields it filters on.
+type dashboardRange struct {
+	Last *lastDef `json:"last,omitempty"`
+	From *string  `json:"from,omitempty"`
+	To   *string  `json:"to,omitempty"`
+}
+
+// checkDashboardRange checks a saved range the way a report range is checked. A nil range is all time.
+func checkDashboardRange(rg *dashboardRange) error {
+	if rg == nil {
+		return nil
+	}
+	fixed := rg.From != nil || rg.To != nil
+	if fixed == (rg.Last != nil) {
+		return badReport("range: give either last, or from and/or to")
+	}
+	if rg.Last != nil {
+		_, err := lastStart(time.Now(), time.UTC, *rg.Last)
+		return err
+	}
+	var from, to time.Time
+	var err error
+	if rg.From != nil {
+		if from, err = time.Parse(time.RFC3339, *rg.From); err != nil {
+			return badReport("range: from and to must be RFC 3339 times")
+		}
+	}
+	if rg.To != nil {
+		if to, err = time.Parse(time.RFC3339, *rg.To); err != nil {
+			return badReport("range: from and to must be RFC 3339 times")
+		}
+	}
+	if rg.From != nil && rg.To != nil && from.After(to) {
+		return badReport("range: from is after to")
+	}
+	return nil
 }
 
 // tile is one saved report on a dashboard. A tile keeps the report's id even after the report is deleted.
@@ -57,6 +99,9 @@ func scanDashboard(row pgx.Row) (savedDashboard, error) {
 func checkDashboardDef(def dashboardDef) error {
 	if !slices.Contains(refreshOptions, def.RefreshSeconds) {
 		return badReport("refreshSeconds must be 0, 5, 30, 60 or 300")
+	}
+	if err := checkDashboardRange(def.Range); err != nil {
+		return err
 	}
 	if len(def.Tiles) > maxTiles {
 		return badReport("a dashboard holds at most %d tiles", maxTiles)

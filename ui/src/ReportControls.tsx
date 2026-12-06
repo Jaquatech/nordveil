@@ -1,4 +1,4 @@
-import type { Api, Bucket, Field, FilterOp, MeasureOp } from "./api";
+import type { Api, Bucket, Field, FilterOp, MeasureOp, RangeUnit } from "./api";
 import { Toggle } from "./common";
 import {
   changeFilterField,
@@ -12,7 +12,10 @@ import {
   type FilterRow,
   isNumberType,
   isTimeField,
+  MAX_LAST,
   newFilter,
+  RANGE_UNITS,
+  type RangeMode,
 } from "./reportModel";
 
 // The controls of the report editor: what to show, how to group and filter, and the refresh setting.
@@ -263,16 +266,61 @@ export function ReportControls({
         </select>
       </label>
       {form.range !== "" && (
-        <div className="row">
+        <>
           <label className="field">
-            <span>From</span>
-            <input type="datetime-local" value={form.from} onChange={(e) => onChange({ ...form, from: e.target.value })} />
+            <span>Mode</span>
+            <select value={form.mode} onChange={(e) => onChange({ ...form, mode: e.target.value as RangeMode })}>
+              <option value="fixed">Fixed dates</option>
+              <option value="last">Last N</option>
+              <option value="follow">Follow the dashboard</option>
+            </select>
           </label>
-          <label className="field">
-            <span>To</span>
-            <input type="datetime-local" value={form.to} onChange={(e) => onChange({ ...form, to: e.target.value })} />
-          </label>
-        </div>
+          {form.mode === "fixed" && (
+            <div className="row">
+              <label className="field">
+                <span>From</span>
+                <input type="datetime-local" value={form.from} onChange={(e) => onChange({ ...form, from: e.target.value })} />
+              </label>
+              <label className="field">
+                <span>To</span>
+                <input type="datetime-local" value={form.to} onChange={(e) => onChange({ ...form, to: e.target.value })} />
+              </label>
+            </div>
+          )}
+          {form.mode === "last" && (
+            <div className="row">
+              <label className="field">
+                <span>Last</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={MAX_LAST}
+                  value={form.lastN}
+                  onChange={(e) => onChange({ ...form, lastN: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span>Unit</span>
+                <select
+                  value={form.lastUnit}
+                  onChange={(e) => onChange({ ...form, lastUnit: e.target.value as RangeUnit })}
+                >
+                  {RANGE_UNITS.map((u) => (
+                    <option key={u.value} value={u.value}>
+                      {u.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
+          {form.mode === "follow" && (
+            <p className="hint">
+              On a dashboard this report uses the dashboard's date range. Here and when opened on its own it shows all
+              time.
+            </p>
+          )}
+        </>
       )}
 
       <label className="field">

@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, errorText, type Api, type SavedDashboard, type SavedReport } from "./api";
 import { ErrorText, go } from "./common";
-import { windowFrom, WINDOWS, type WindowKey } from "./dashboardModel";
+import { choiceFromRange, choiceRange, type RangeChoice } from "./dashboardModel";
 import { formatClock } from "./format";
 import { DashboardTile } from "./DashboardTile";
+import { RangePicker } from "./RangePicker";
 import { canBuild, useSession } from "./session";
 
-// DashboardView shows one dashboard: its tiles run on its own schedule, under a time window chosen here.
-// The window is not saved. It replaces each report's range while it is on. Only roles that can build see Edit.
+// DashboardView shows one dashboard: its tiles run on its own schedule. The date range starts from the saved one
+// and can be changed here for this visit only; it is not saved. Only roles that can build see Edit.
 export function DashboardView({ id }: { id: number }) {
   const build = canBuild(useSession().role);
   const [dash, setDash] = useState<SavedDashboard | null>(null);
   const [reports, setReports] = useState<SavedReport[]>([]);
   const [apis, setApis] = useState<Api[]>([]);
   const [loadError, setLoadError] = useState("");
-  const [win, setWin] = useState<{ key: WindowKey; from: string | null }>({ key: "all", from: null });
+  const [choice, setChoice] = useState<RangeChoice>({ kind: "all" });
+  const [override, setOverride] = useState(false);
   const [updated, setUpdated] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -25,6 +27,8 @@ export function DashboardView({ id }: { id: number }) {
         setDash(d);
         setReports(r);
         setApis(a);
+        setChoice(choiceFromRange(d.definition.range ?? null));
+        setOverride(d.definition.override ?? false);
       },
       (err: unknown) => {
         if (current) setLoadError(errorText(err));
@@ -60,6 +64,7 @@ export function DashboardView({ id }: { id: number }) {
 
   const everyMs = dash.definition.refreshSeconds * 1000;
   const tiles = dash.definition.tiles;
+  const range = choiceRange(choice);
 
   return (
     <>
@@ -69,22 +74,7 @@ export function DashboardView({ id }: { id: number }) {
           {updated && <p className="sub hint">Updated {formatClock(updated)}</p>}
         </div>
         <div className="actions">
-          <label className="field">
-            <span>Time window</span>
-            <select
-              value={win.key}
-              onChange={(e) => {
-                const key = e.target.value as WindowKey;
-                setWin({ key, from: windowFrom(key, new Date()) });
-              }}
-            >
-              {WINDOWS.map((w) => (
-                <option key={w.value} value={w.value}>
-                  {w.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <RangePicker choice={choice} onChoice={setChoice} override={override} onOverride={setOverride} />
           {build && (
             <button className="btn quiet" onClick={() => go(`#/dashboards/${id}/edit`)}>
               Edit
@@ -114,7 +104,8 @@ export function DashboardView({ id }: { id: number }) {
             report={reports.find((r) => r.id === t.reportId)}
             width={t.width}
             apis={apis}
-            from={win.from}
+            range={range}
+            override={override}
             everyMs={everyMs}
             onUpdated={onUpdated}
           />

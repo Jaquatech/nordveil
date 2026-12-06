@@ -61,10 +61,104 @@ type filterDef struct {
 	Values []string `json:"values"`
 }
 
+// rangeDef is the date range of a report. Exactly one mode is set: fixed (from and/or to), last (a count of
+// units back from the run) or follow (the dashboard's range; no range when the report runs on its own).
 type rangeDef struct {
-	Field string  `json:"field"`
-	From  *string `json:"from"`
-	To    *string `json:"to"`
+	Field  string   `json:"field"`
+	From   *string  `json:"from"`
+	To     *string  `json:"to"`
+	Last   *lastDef `json:"last"`
+	Follow bool     `json:"follow"`
+}
+
+// lastDef is "the last N units": N from 1 to maxLast, unit minute, hour, day, week or month.
+type lastDef struct {
+	N    int    `json:"n"`
+	Unit string `json:"unit"`
+}
+
+// maxLast is the most units a "last" range may count.
+const maxLast = 10000
+
+// checkRangeMode refuses a range that has no mode or more than one.
+func checkRangeMode(rg rangeDef) error {
+	modes := 0
+	if rg.From != nil || rg.To != nil {
+		modes++
+	}
+	if rg.Last != nil {
+		modes++
+	}
+	if rg.Follow {
+		modes++
+	}
+	if modes != 1 {
+		return badReport("range: give exactly one of from or to, last, or follow")
+	}
+	return nil
+}
+
+// lastStart is the start of a "last" range: n units before now, in loc. Day, week and month use calendar
+// arithmetic in loc, so the wall time stays the same across a clock change. Go's AddDate normalises a day
+// that does not exist in the target month (31 March minus one month is 3 March in a non-leap February).
+func lastStart(now time.Time, loc *time.Location, l lastDef) (time.Time, error) {
+	if l.N < 1 || l.N > maxLast {
+		return time.Time{}, badReport("range: last takes 1 to %d units", maxLast)
+	}
+	var start time.Time
+	switch l.Unit {
+	case "minute":
+		start = now.Add(-time.Duration(l.N) * time.Minute)
+	case "hour":
+		start = now.Add(-time.Duration(l.N) * time.Hour)
+	case "day":
+		start = now.In(loc).AddDate(0, 0, -l.N)
+	case "week":
+		start = now.In(loc).AddDate(0, 0, -7*l.N)
+	case "month":
+		start = now.In(loc).AddDate(0, -l.N, 0)
+	default:
+		return time.Time{}, badReport("range: last unit must be minute, hour, day, week or month")
+	}
+	if start.Year() < 2001 {
+		return time.Time{}, badReport("range: last reaches before 2001")
+	}
+	return start, nil
+}
+
+// rangeBounds returns the ClickHouse clock text of the lower and upper bound of a checked range. A nil bound
+// is open. A follow range has no bounds.
+func rangeBounds(rg rangeDef, now time.Time, loc *time.Location) (lower, upper *string, err error) {
+	if err := checkRangeMode(rg); err != nil {
+		return nil, nil, err
+	}
+	switch {
+	case rg.Follow:
+		return nil, nil, nil
+	case rg.Last != nil:
+		start, err := lastStart(now, loc, *rg.Last)
+		if err != nil {
+			return nil, nil, err
+		}
+		s := clockTime(start)
+		return &s, nil, nil
+	}
+	for _, bound := range []*string{rg.From, rg.To} {
+		if bound != nil {
+			if _, err := time.Parse(time.RFC3339, *bound); err != nil {
+				return nil, nil, badReport("range: from and to must be RFC 3339 times")
+			}
+		}
+	}
+	if rg.From != nil {
+		s := clockText(*rg.From)
+		lower = &s
+	}
+	if rg.To != nil {
+		s := clockText(*rg.To)
+		upper = &s
+	}
+	return lower, upper, nil
 }
 
 // reportError is a problem with a definition. Its status is sent back with its message.
@@ -281,6 +375,11 @@ func clockText(v string) string {
 	if err != nil {
 		return v
 	}
+	return clockTime(t)
+}
+
+// clockTime writes a time as UTC text that ClickHouse reads exactly.
+func clockTime(t time.Time) string {
 	return t.UTC().Format("2006-01-02 15:04:05.000")
 }
 
@@ -296,6 +395,11 @@ func lookupField(usable map[string]reportField, name string) (reportField, error
 // buildReport checks a definition against the released fields of its API and returns the SQL that runs it.
 // released is empty for an API that has never been released. Every error is a *reportError with status 400.
 func buildReport(def reportDef, released []schema.Field) (*reportPlan, error) {
+	return buildReportAt(def, released, time.Now())
+}
+
+// buildReportAt is buildReport with the time of the run given, so a "last" range can be tested.
+func buildReportAt(def reportDef, released []schema.Field, now time.Time) (*reportPlan, error) {
 	if len(released) == 0 {
 		return nil, badReport("the API has no release yet")
 	}
@@ -322,7 +426,8 @@ func buildReport(def reportDef, released []schema.Field) (*reportPlan, error) {
 	if tz == "Local" {
 		return nil, badReport("tz: unknown time zone")
 	}
-	if _, err := time.LoadLocation(tz); err != nil {
+	loc, err := time.LoadLocation(tz)
+	if err != nil {
 		return nil, badReport("tz: unknown time zone")
 	}
 	if !slices.Contains(charts, def.Chart) {
@@ -398,7 +503,9 @@ func buildReport(def reportDef, released []schema.Field) (*reportPlan, error) {
 		used = append(used, f)
 	}
 
+	// A follow range is checked like the others but adds no condition: the report runs over all time.
 	var rng *reportField
+	var lower, upper *string
 	if def.Range != nil {
 		f, err := lookupField(usable, def.Range.Field)
 		if err != nil {
@@ -407,25 +514,23 @@ func buildReport(def reportDef, released []schema.Field) (*reportPlan, error) {
 		if f.typ != "datetime" {
 			return nil, badReport("range: field %q is not a datetime field", f.name)
 		}
-		for _, bound := range []*string{def.Range.From, def.Range.To} {
-			if bound != nil {
-				if _, err := time.Parse(time.RFC3339, *bound); err != nil {
-					return nil, badReport("range: from and to must be RFC 3339 times")
-				}
-			}
+		if lower, upper, err = rangeBounds(*def.Range, now, loc); err != nil {
+			return nil, err
 		}
-		rng = &f
-		used = append(used, f)
+		if !def.Range.Follow {
+			rng = &f
+			used = append(used, f)
+		}
 	}
 
 	// Where: the API, then the range, then the filters. Each is an expression over raw.
 	where := []string{"api_slug = " + q.add(def.API)}
 	if rng != nil {
-		if def.Range.From != nil {
-			where = append(where, q.dateOf(*rng)+" >= toDateTime64("+q.add(clockText(*def.Range.From))+", 3, 'UTC')")
+		if lower != nil {
+			where = append(where, q.dateOf(*rng)+" >= toDateTime64("+q.add(*lower)+", 3, 'UTC')")
 		}
-		if def.Range.To != nil {
-			where = append(where, q.dateOf(*rng)+" < toDateTime64("+q.add(clockText(*def.Range.To))+", 3, 'UTC')")
+		if upper != nil {
+			where = append(where, q.dateOf(*rng)+" < toDateTime64("+q.add(*upper)+", 3, 'UTC')")
 		}
 	}
 	for _, c := range filters {

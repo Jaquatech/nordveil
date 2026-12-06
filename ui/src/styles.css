@@ -120,6 +120,11 @@ pre.code{background:var(--ink);color:#e4edff;border-radius:12px;padding:1rem;ove
 .dash-grid>.tile.full{grid-column:1/-1}
 .tile h2{overflow-wrap:anywhere}
 .tile-name{flex:1 1 180px;color:var(--ink);font-weight:600;overflow-wrap:anywhere}
+.tile-range{margin:-.2rem 0 .6rem}
+
+/* Check: a checkbox with its label on one line (Apply to all reports) */
+.check{display:flex;align-items:center;gap:.5rem;margin:.4rem 0}
+.check input{width:auto}
 
 @media (max-width:980px){.split,.editor,.dash-grid{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:720px){

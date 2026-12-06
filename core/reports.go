@@ -296,6 +296,10 @@ func applyRun(def reportDef, body io.Reader) (reportDef, error) {
 		if err := json.Unmarshal(in.Range, &rg); err != nil {
 			return def, err
 		}
+		if rg != nil && rg.Follow {
+			// Only the dashboard knows its range: the client sends the concrete one.
+			return def, badReport("range: a run cannot follow; send the concrete range")
+		}
 		def.Range = rg
 	}
 	return def, nil
@@ -325,6 +329,11 @@ func (s *Server) runSaved(w http.ResponseWriter, r *http.Request) {
 	}
 	def, err = applyRun(def, http.MaxBytesReader(w, r.Body, 1<<16))
 	if err != nil {
+		var re *reportError
+		if errors.As(err, &re) {
+			web.Error(w, re.status, re.msg)
+			return
+		}
 		web.Error(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
