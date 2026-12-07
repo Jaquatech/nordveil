@@ -72,3 +72,23 @@ CREATE TABLE IF NOT EXISTS anon_runs (
     result       jsonb NOT NULL,
     created_at   timestamptz NOT NULL DEFAULT now()
 );
+
+-- Data quality checks: the same two tables. Templates go with their API; saved results (counts only) stay.
+CREATE TABLE IF NOT EXISTS dq_templates (
+    id          bigserial PRIMARY KEY,
+    name        text NOT NULL,
+    api_slug    text NOT NULL REFERENCES apis(slug) ON DELETE CASCADE,
+    definition  jsonb NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now(),
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS dq_runs (
+    id           bigserial PRIMARY KEY,
+    name         text NOT NULL,
+    template_id  bigint,
+    api_slug     text NOT NULL,
+    definition   jsonb NOT NULL,
+    result       jsonb NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now()
+);

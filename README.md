@@ -41,6 +41,10 @@ Admins open **Anonymization** to see how well personal fields are anonymized. **
 
 The check knows the tags of the HysHys rule catalogue (HysHys 0.6.0, generated 2026-12-06). Each chosen field has **Expected tag types**: Any (the default), or the types the field should hold, for example `EMAIL`. A value of only tags counts as Anonymized only when every tag has an expected type; otherwise it counts as Partly anonymized and in **Unexpected tag type**. **Tags and rules** lists, per field, the tag types found, the rules behind them and a plain explanation (**What is this?**); a tag outside the catalogue is flagged. **Possible leaks** lists, per field, which kinds of personal data (personal ID, email, phone, IBAN, card, IPv4, keys and secrets, Finnish business ID) the values that were not anonymized look like. That is a pattern match only: the message list shows whether a checksum or structure check also passed, and explains the rule in words. Names and organisations are not detected. **HysHys rules** (from the Anonymization page) lists every tag type with its rules, checks and patterns.
 
+## Data quality check (API only for now)
+
+Admins can check the stored records of a released API against rules per field, over a date range, through `/api/dq/*` (a screen comes later). The rules: required, type, minimum and maximum, text length, pattern, allowed values, unique, not in the future, not before a date. A run counts records and fields as OK, Invalid or Missing (values that are only anonymization tags are Skipped), per time bucket and per failed rule. `/api/dq/records` lists the stored records of one status: **that shows stored values.** `/api/dq/suggest` proposes starting rules, and for reportable text fields with few values it proposes those values as allowed. Templates and saved results (counts only) work like the anonymization ones. `scripts\smoke-dq.ps1` checks this end to end against a running stack.
+
 ## Users and roles
 
 An administrator adds people on the **Users** page, with one of three roles:
