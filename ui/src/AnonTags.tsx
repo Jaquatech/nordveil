@@ -27,10 +27,10 @@ export function AnonTags({
             <h3>
               <span className="mono">{f.name}</span>
             </h3>
-            <p className="hint">Expected tag types: {expectText(expect?.[f.name])}</p>
+            <p className="hint">Accepted tags: {expectText(expect?.[f.name])}</p>
             {wrong > 0 && (
               <p className="warning" role="note">
-                Unexpected tag type: {wrong.toLocaleString()} {wrong === 1 ? "message" : "messages"}
+                Tag not accepted: {wrong.toLocaleString()} {wrong === 1 ? "message" : "messages"}
               </p>
             )}
             {labels.length === 0 ? (
@@ -54,7 +54,7 @@ export function AnonTags({
                         <tr key={t.label}>
                           <td>
                             <span className="mono">{t.label}</span>
-                            {unexpected && <> <span className="badge tag">Unexpected</span></>}
+                            {unexpected && <> <span className="badge tag">Not accepted</span></>}
                           </td>
                           <td>{t.known ? ruleNames(entry) : "-"}</td>
                           <td>{t.messages.toLocaleString()}</td>

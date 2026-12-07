@@ -30,7 +30,7 @@ export function AnonGuide() {
         <ol>
           <li>Choose a released API. Its not reportable fields are selected for you.</li>
           <li>Tick the fields that should hold only placeholder tags, such as names, emails and phone numbers.</li>
-          <li>Optional: for a ticked field, choose the tag types you expect. Another tag type then counts as partly anonymized.</li>
+          <li>Optional: under Accepted tags, require certain tags for a field. Another tag then counts as partly anonymized. A value without a tag is never accepted.</li>
           <li>Choose the date range and how to group time, then select Run check.</li>
           <li>Save as template keeps the settings. Save results keeps the counts, so two results can be compared.</li>
         </ol>

@@ -23,16 +23,17 @@ export function AnonExpect({
   return (
     <details className="expect">
       <summary>
-        Expected tag types: <strong>{expectText(value)}</strong>
+        Accepted tags: <strong>{expectText(value)}</strong>
       </summary>
       <div className="stack">
-        <div className="toggle-row" role="group" aria-label={`Expected tag types of ${field}`}>
+        <div className="toggle-row" role="group" aria-label={`Accepted tags of ${field}`}>
           <button className={value.length === 0 ? "btn small" : "btn quiet small"} aria-pressed={value.length === 0} onClick={() => onChange([])}>
             Any
           </button>
           <span className="hint">
-            Any tag type counts as anonymized. Or choose up to {MAX_EXPECT} types ({value.length} chosen); a value with
-            another type then counts as partly anonymized.
+            Any: whatever tag replaced the value is fine. To require certain tags, choose up to {MAX_EXPECT} (
+            {value.length} chosen). A value with some other tag then shows as partly anonymized. This does not change
+            what is detected: a value without a tag is always not anonymized.
           </span>
         </div>
         {error && <p className="hint">The list of tag types could not be loaded: {error}</p>}

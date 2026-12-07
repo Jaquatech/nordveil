@@ -28,7 +28,7 @@ function explain(r: AnonRecord, known: Map<string, HysLabel>, expect: AnonDef["e
     }
     const unexpected = unexpectedLabels(f.labels, expect?.[field]);
     if (unexpected.length > 0) {
-      lines.push({ field, text: `Unexpected tag type: expected ${expectText(expect?.[field])}, found ${unexpected.join(", ")}.` });
+      lines.push({ field, text: `Tag not accepted: accepted are ${expectText(expect?.[field])}, found ${unexpected.join(", ")}.` });
     }
   }
   return lines;
