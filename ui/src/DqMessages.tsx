@@ -137,6 +137,7 @@ export function DqMessages({
 
   useEffect(() => {
     const control = new AbortController();
+    setData(null);
     setError("");
     setOpen(null);
     api

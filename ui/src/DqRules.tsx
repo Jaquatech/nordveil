@@ -51,7 +51,10 @@ export function DqRules({
             <label className="field">
               <span>Pattern</span>
               <input className="mono" value={value.pattern} onChange={(e) => set({ pattern: e.target.value })} />
-              <span className="hint">A regular expression the whole text must match (RE2 syntax).</span>
+              <span className="hint">
+                A regular expression (RE2 syntax). The text passes when the pattern matches any part of it; use ^ and $ to
+                require the whole text.
+              </span>
             </label>
             <label className="field">
               <span>Allowed values</span>

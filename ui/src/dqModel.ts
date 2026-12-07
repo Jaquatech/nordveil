@@ -6,6 +6,7 @@ import { toLocalInput, toRFC3339 } from "./reportModel";
 // Pure: no React here.
 
 export const MAX_RULES = 30; // fields with rules; the server refuses more
+export const MAX_UNIQUE = 3; // fields with the unique rule; the server refuses more
 export const MAX_ALLOWED = 50;
 export const MAX_ALLOWED_LENGTH = 100;
 export const MAX_PATTERN = 200;
@@ -44,7 +45,7 @@ export const CHECKS: Record<string, { label: string; sentence: string }> = {
   max: { label: "Maximum", sentence: "The number is above the maximum." },
   minLength: { label: "Minimum length", sentence: "The text is shorter than the minimum length." },
   maxLength: { label: "Maximum length", sentence: "The text is longer than the maximum length." },
-  pattern: { label: "Pattern", sentence: "The text does not match the pattern." },
+  pattern: { label: "Pattern", sentence: "The text does not contain a match for the pattern." },
   allowed: { label: "Allowed values", sentence: "The value is not one of the allowed values." },
   duplicate: { label: "Unique", sentence: "The value occurs in more than one message in this range." },
   future: { label: "Not in the future", sentence: "The date is later than when the message was received." },
@@ -344,14 +345,19 @@ export function applyRules(form: DqForm, api: Api | undefined, rules: Record<str
 export function problemOf(form: DqForm, api: Api | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   const byName = new Map(declaredFields(api).map((f) => [f.name, f]));
+  let unique = 0;
   for (const name of form.fields) {
     const field = byName.get(name);
     if (!field) {
       out[name] = "This field is not in the API.";
       continue;
     }
-    const { problem } = ruleOf(field.type, form.rules[name] ?? emptyRule);
-    if (problem) out[name] = problem;
+    const { rule, problem } = ruleOf(field.type, form.rules[name] ?? emptyRule);
+    if (problem) {
+      out[name] = problem;
+    } else if (rule?.unique && ++unique > MAX_UNIQUE) {
+      out[name] = `At most ${MAX_UNIQUE} fields can be unique.`;
+    }
   }
   return out;
 }
@@ -370,6 +376,7 @@ export function buildDqDef(form: DqForm, api: Api | undefined): DqDef | null {
     if (rule === null) return null;
     rules[name] = rule;
   }
+  if (Object.values(rules).filter((r) => r.unique).length > MAX_UNIQUE) return null;
   return { api: form.api, rules, range, bucket: form.bucket, tz: browserZone() };
 }
 
