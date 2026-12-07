@@ -19,6 +19,53 @@ powershell -ExecutionPolicy Bypass -File scripts\smoke.ps1
 
 Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volumes).
 
+## Install on a Mac (Nordveil and HysHys)
+
+Not yet tested on a Mac. You need Docker Desktop (running), git, and a GitHub sign-in with access to both repositories. HysHys needs its Docker setup on `main` (Jaquatech/hyshys PR #140).
+
+1. Clone both repositories into the same folder:
+
+   ```bash
+   git clone https://github.com/Jaquatech/nordveil.git
+   git clone https://github.com/Jaquatech/hyshys.git
+   ```
+
+2. Create Nordveil's settings (once; an existing file is kept) and start it:
+
+   ```bash
+   cd nordveil
+   [ -f deploy/.env ] || {
+     for k in POSTGRES_PASSWORD CLICKHOUSE_PASSWORD ADMIN_TOKEN INTERNAL_TOKEN ADMIN_PASSWORD; do
+       echo "$k=$(openssl rand -hex 24)"
+     done
+     echo "ADMIN_USER=admin"
+   } > deploy/.env
+   docker compose -f deploy/docker-compose.yml up -d --build
+   ```
+
+3. Start HysHys:
+
+   ```bash
+   cd ../hyshys
+   docker compose up -d --build
+   ```
+
+4. Open Nordveil at http://localhost:6100 and sign in as `admin` with `ADMIN_PASSWORD` from `deploy/.env`. Open HysHys at http://localhost:6110 and create its admin user.
+
+5. Connect them:
+   - In Nordveil, create an API, release it and create a client token.
+   - In HysHys, add a relay route with the target `http://host.docker.internal:6101/v1/ingest/<api-name>`.
+   - Send a record through HysHys, using your route id and token. The body must have the API's required fields.
+
+   ```bash
+   curl -X POST http://localhost:6112/r/<route-id> \
+     -H "Authorization: Bearer <token>" \
+     -H "Content-Type: application/json" \
+     -d '{"<field>": "<value>"}'
+   ```
+
+To update later, run `git pull` in each folder and repeat its `docker compose ... up -d --build` command. Stop with `docker compose ... down`; data stays in Docker volumes.
+
 ## Use the admin UI
 
 On the **Reports** page, **New report** builds a report on a released API: choose what to show (count, or sum, average, minimum or maximum of a number field), group it by a field or by time (day, week, month or year), filter it, limit it to a date range, and pick a chart. The preview updates as you change it, and can also refresh every 5 seconds to 5 minutes. Save it to come back to it later. **Export CSV** downloads the result on screen as a semicolon-separated file.
