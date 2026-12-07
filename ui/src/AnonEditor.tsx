@@ -3,6 +3,7 @@ import { api, errorText, type Api, type AnonResult as Result } from "./api";
 import { AnonControls } from "./AnonControls";
 import { AnonGuide } from "./AnonGuide";
 import { AnonResult } from "./AnonResult";
+import { AnonTagsButton } from "./AnonTagsButton";
 import { buildAnonDef, declaredFields, formFromAnonDef, newAnonForm, preselectedFields, takeHandoff, type AnonForm } from "./anonModel";
 import { ErrorText, go } from "./common";
 
@@ -221,6 +222,7 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
                 Save results
               </button>
             )}
+            {result && <AnonTagsButton result={result} />}
           </div>
           {asking === "template" && (
             <NamePrompt label="Template name" busy={busy} onSave={saveTemplate} onCancel={() => setAsking(null)} />

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type AnonSaved as Saved } from "./api";
 import { AnonResult } from "./AnonResult";
+import { AnonTagsButton } from "./AnonTagsButton";
 import { describeDef, setHandoff } from "./anonModel";
 import { ErrorText, go } from "./common";
 import { formatReceived } from "./format";
@@ -84,14 +85,15 @@ export function AnonSaved({ id }: { id: number }) {
           <button className="btn" onClick={() => void runAgain()}>
             Run again
           </button>
+          <AnonTagsButton result={saved.result} />
           {!confirming ? (
-            <button className="linkbtn" onClick={() => setConfirming(true)}>
-              Delete
+            <button className="btn danger" onClick={() => setConfirming(true)}>
+              Delete report
             </button>
           ) : (
             <span className="actions">
-              <span>Delete this result?</span>
-              <button className="btn small" onClick={() => void remove()}>
+              <span>Delete this report?</span>
+              <button className="btn danger small" onClick={() => void remove()}>
                 Yes, delete
               </button>
               <button className="btn quiet small" onClick={() => setConfirming(false)}>

@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, errorText, type AnonDef, type AnonRecord, type AnonResult, type HysLabel } from "./api";
 import { ErrorText } from "./common";
 import { bucketName, filterCounts, MESSAGE_TABS, statusInfo, type MessageFilter } from "./anonModel";
@@ -34,6 +34,122 @@ function explain(r: AnonRecord, known: Map<string, HysLabel>, expect: AnonDef["e
   return lines;
 }
 
+// FieldSummary names the fields of a message under each status, as one short line of text.
+function FieldSummary({ record }: { record: AnonRecord }) {
+  return (
+    <>
+      {MESSAGE_TABS.map((key) => {
+        const names = Object.entries(record.fields)
+          .filter(([, f]) => f.status === key)
+          .map(([name]) => name);
+        if (names.length === 0) return null;
+        const s = statusInfo(key);
+        return (
+          <span key={key} className="field-status">
+            <i className="dot" style={{ background: s.color }} aria-hidden="true" />
+            <b>{s.label}:</b> <span className="mono">{names.join(", ")}</span>
+          </span>
+        );
+      })}
+    </>
+  );
+}
+
+function valueText(v: unknown): string {
+  if (v === undefined || v === null) return "";
+  return typeof v === "string" ? v : JSON.stringify(v);
+}
+
+// MessageDialog shows one stored message: each checked field with its status, value, tags and possible leaks.
+function MessageDialog({
+  record,
+  known,
+  lines,
+  onClose,
+}: {
+  record: AnonRecord;
+  known: Map<string, HysLabel>;
+  lines: { field: string; text: string }[];
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  const data = (record.data ?? {}) as Record<string, unknown>;
+
+  return (
+    <dialog
+      ref={ref}
+      className="record-dialog"
+      aria-label="Message"
+      onClose={onClose}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.close();
+      }}
+    >
+      <div className="record-body">
+        <div className="panel-head">
+          <h2>Message</h2>
+          <button className="btn quiet small" onClick={() => ref.current?.close()}>
+            Close
+          </button>
+        </div>
+        <p className="hint">
+          Received {new Date(record.receivedAt).toLocaleString()} <StatusPill status={record.status} />
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Status</th>
+              <th>Value</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(record.fields).map(([name, f]) => (
+              <tr key={name}>
+                <th scope="row" className="mono">
+                  {name}
+                </th>
+                <td>
+                  <StatusPill status={f.status} />
+                </td>
+                <td>
+                  {valueText(data[name])}
+                  {f.labels.map((label) => (
+                    <span key={label} className="badge tag-chip" title={known.get(label)?.summary ?? NOT_IN_CATALOGUE}>
+                      {label}
+                    </span>
+                  ))}
+                  {f.detected.map((d) => (
+                    <span key={d.label} className="badge tag" title={known.get(d.label)?.summary}>
+                      Leak: {d.label}, {d.checked ? "checked" : "pattern only"}
+                    </span>
+                  ))}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {lines.length > 0 && (
+          <ul className="explain">
+            {lines.map((line, i) => (
+              <li key={i}>
+                <span className="mono">{line.field}</span> {line.text}
+              </li>
+            ))}
+          </ul>
+        )}
+        <details>
+          <summary>JSON as received</summary>
+          <pre className="code">{JSON.stringify(record.data, null, 2)}</pre>
+        </details>
+      </div>
+    </dialog>
+  );
+}
+
 // AnonMessages lists the stored messages with one status, 50 per page. It loads only when it is shown and when
 // the filter or the page changes. The messages are the stored ones, so they can hold personal data.
 export function AnonMessages({
@@ -52,7 +168,7 @@ export function AnonMessages({
   const [page, setPage] = useState(0);
   const [data, setData] = useState<{ total: number; records: AnonRecord[] } | null>(null);
   const [error, setError] = useState("");
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<AnonRecord | null>(null);
   const counts = filterCounts(result, filter.field, filter.bucket);
   const known = labelMap(useCatalogue().catalogue);
 
@@ -121,78 +237,43 @@ export function AnonMessages({
       {data !== null && data.records.length === 0 && <p className="hint">No messages with this status.</p>}
       {data !== null && data.records.length > 0 && (
         <div className="scroll">
-          <table>
+          <table className="messages">
             <thead>
               <tr>
+                <th />
                 <th>Received</th>
                 <th>Status</th>
                 <th>Fields</th>
-                <th />
               </tr>
             </thead>
             <tbody>
-              {data.records.map((r) => {
-                const lines = explain(r, known, definition.expect);
-                return (
-                <Fragment key={r.id}>
-                  <tr>
-                    <td>{new Date(r.receivedAt).toLocaleString()}</td>
-                    <td>
-                      <StatusPill status={r.status} />
-                    </td>
-                    <td>
-                      {Object.entries(r.fields).map(([name, f]) => (
-                        <span key={name} className="field-status">
-                          <span className="mono">{name}</span> <StatusPill status={f.status} />
-                          {f.labels.map((label) => (
-                            <span key={label} className="badge tag-chip" title={known.get(label)?.summary ?? NOT_IN_CATALOGUE}>
-                              {label}
-                            </span>
-                          ))}
-                          {f.detected.map((d) => (
-                            <span key={d.label} className="badge tag" title={known.get(d.label)?.summary}>
-                              Leak: {d.label}, {d.checked ? "checked" : "pattern only"}
-                            </span>
-                          ))}
-                        </span>
-                      ))}
-                    </td>
-                    <td>
-                      <button
-                        className="linkbtn"
-                        aria-expanded={open === r.id}
-                        onClick={() => setOpen(open === r.id ? null : r.id)}
-                      >
-                        {open === r.id ? "Hide" : "Show"}
-                      </button>
-                    </td>
-                  </tr>
-                  {lines.length > 0 && (
-                    <tr>
-                      <td colSpan={4}>
-                        <ul className="explain">
-                          {lines.map((line, i) => (
-                            <li key={i}>
-                              <span className="mono">{line.field}</span> {line.text}
-                            </li>
-                          ))}
-                        </ul>
-                      </td>
-                    </tr>
-                  )}
-                  {open === r.id && (
-                    <tr>
-                      <td colSpan={4}>
-                        <pre className="code">{JSON.stringify(r.data, null, 2)}</pre>
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-                );
-              })}
+              {data.records.map((r) => (
+                <tr key={r.id}>
+                  <td>
+                    <button className="btn quiet small" aria-haspopup="dialog" onClick={() => setOpen(r)}>
+                      Open
+                    </button>
+                  </td>
+                  <td>{new Date(r.receivedAt).toLocaleString()}</td>
+                  <td>
+                    <StatusPill status={r.status} />
+                  </td>
+                  <td className="summary">
+                    <FieldSummary record={r} />
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
+      )}
+      {open && (
+        <MessageDialog
+          record={open}
+          known={known}
+          lines={explain(open, known, definition.expect)}
+          onClose={() => setOpen(null)}
+        />
       )}
       {data !== null && total > PAGE && (
         <div className="actions">

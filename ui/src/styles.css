@@ -188,3 +188,10 @@ tr.clickable{cursor:pointer}
 .guide .stack{margin-top:.2rem;gap:.6rem}
 .guide ol,.guide ul{margin:0;padding-left:1.2rem;display:grid;gap:.3rem;max-width:80ch}
 a.btn{display:inline-block;text-decoration:none}
+/* Checks and reports use the full page width */
+.main:has(.preview){max-width:none}
+table.messages td.summary{white-space:normal;width:100%}
+table.messages .field-status{align-items:baseline}
+.btn.danger{background:#c9364d;border-color:#c9364d;color:#fff}
+.btn.danger:hover{background:#a82a3e}
+.record-dialog.wide{width:min(1100px,94vw)}

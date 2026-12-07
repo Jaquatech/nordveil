@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnonResult as Result, AnonStatus } from "./api";
 import { fillBuckets, type FilledBucket, type MessageFilter } from "./anonModel";
 import { AnonChart, AnonLegend } from "./AnonChart";
@@ -6,10 +6,9 @@ import { AnonFields } from "./AnonFields";
 import { AnonLeaks } from "./AnonLeaks";
 import { AnonMessages } from "./AnonMessages";
 import { AnonSummary } from "./AnonSummary";
-import { AnonTags } from "./AnonTags";
 import { useCatalogue } from "./useCatalogue";
 
-// AnonResult is the result area of a check: headline, over time, per field, tags and rules, possible leaks and the
+// AnonResult is the result area of a check: headline, possible leaks, per field and the
 // messages. The maker, the
 // saved result page and the compare page share it. saved tells the message list that counts may be old.
 // Give it a key that changes with the result, so its choices start again for a new result.
@@ -21,22 +20,27 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
   const items = useMemo(() => fillBuckets(result.series, result.bucket), [result]);
   const { catalogue } = useCatalogue();
 
+  // A click on a count or a column brings the message list into view. jump counts those clicks.
+  const messagesRef = useRef<HTMLElement>(null);
+  const [jump, setJump] = useState(0);
+  useEffect(() => {
+    if (jump > 0) messagesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [jump]);
+
   function pickField(field: string, status: AnonStatus) {
     setFilter({ status, field, bucket: null });
     setShowMessages(true);
+    setJump((n) => n + 1);
   }
 
   function pickBucket(item: FilledBucket) {
     setFilter((f) => ({ ...f, bucket: f.bucket?.label === item.label ? null : item }));
     setShowMessages(true);
+    setJump((n) => n + 1);
   }
 
   return (
     <div className="preview">
-      <section className="panel">
-        <AnonSummary total={result.total} counts={result.records} />
-      </section>
-
       <section className="panel">
         <div className="panel-head">
           <h2>Over time</h2>
@@ -85,16 +89,7 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
       </section>
 
       <section className="panel">
-        <h2>Per field</h2>
-        <AnonFields fields={result.fields} onPick={pickField} />
-      </section>
-
-      <section className="panel">
-        <div className="panel-head">
-          <h2>Tags and rules</h2>
-          <a className="btn quiet small" href="#/anon/rules">HysHys rules</a>
-        </div>
-        <AnonTags fields={result.fields} expect={result.definition.expect} catalogue={catalogue} />
+        <AnonSummary total={result.total} counts={result.records} />
       </section>
 
       <section className="panel">
@@ -103,6 +98,11 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
       </section>
 
       <section className="panel">
+        <h2>Per field</h2>
+        <AnonFields fields={result.fields} onPick={pickField} />
+      </section>
+
+      <section className="panel" ref={messagesRef}>
         <div className="panel-head">
           <h2>Messages</h2>
           <button className="btn quiet small" aria-expanded={showMessages} onClick={() => setShowMessages(!showMessages)}>
