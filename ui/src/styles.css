@@ -173,3 +173,12 @@ ul.rule-list{padding-left:1.2rem}
 .side-foot .pw-form{display:grid;gap:.5rem;width:100%}
 .side-foot .pw-form .actions{gap:.4rem}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+/* Records: full page width, and a popup for one record */
+.main:has(.records){max-width:none}
+tr.clickable{cursor:pointer}
+.record-dialog{margin:auto;width:min(760px,94vw);max-height:90vh;padding:0;border:1px solid var(--line);border-radius:16px;color:inherit}
+.record-dialog::backdrop{background:rgb(11 28 66/.45)}
+.record-body{padding:1.3rem 1.4rem;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.record-body td{white-space:pre-wrap;overflow-wrap:anywhere}
+.record-body th{width:1%;vertical-align:top}
