@@ -77,7 +77,7 @@ export function DashboardEditor({ id }: { id: number | null }) {
         </header>
         <ErrorText message={loadError} />
         <p>
-          <a href="#/dashboards">Back to dashboards</a>
+          <a className="btn quiet small" href="#/dashboards">Back to dashboards</a>
         </p>
       </>
     );

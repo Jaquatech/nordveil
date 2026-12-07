@@ -79,7 +79,7 @@ export function AnonPage() {
           <p className="sub">Check how many messages have their personal fields replaced by placeholder tags.</p>
         </div>
         <div className="actions">
-          <a href="#/anon/rules">HysHys rules</a>
+          <a className="btn quiet small" href="#/anon/rules">HysHys rules</a>
           <button className="btn" onClick={() => go("#/anon/new")}>
             New check
           </button>
@@ -125,7 +125,7 @@ export function AnonPage() {
                           >
                             Run
                           </button>
-                          <a href={`#/anon/templates/${t.id}`}>Edit</a>
+                          <a className="btn quiet small" href={`#/anon/templates/${t.id}`}>Edit</a>
                           <Confirm kind="t" id={t.id} />
                         </span>
                       </td>
@@ -188,7 +188,7 @@ export function AnonPage() {
                       <td>{formatPercent(pct(r.records.failed, r.total))}</td>
                       <td>
                         <span className="actions">
-                          <a href={`#/anon/runs/${r.id}`}>Open</a>
+                          <a className="btn quiet small" href={`#/anon/runs/${r.id}`}>Open</a>
                           <Confirm kind="r" id={r.id} />
                         </span>
                       </td>

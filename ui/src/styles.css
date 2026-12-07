@@ -182,3 +182,9 @@ tr.clickable{cursor:pointer}
 .record-body{padding:1.3rem 1.4rem;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
 .record-body td{white-space:pre-wrap;overflow-wrap:anywhere}
 .record-body th{width:1%;vertical-align:top}
+
+/* Anonymization guide */
+.guide summary{cursor:pointer;font-weight:650;color:var(--ink)}
+.guide .stack{margin-top:.2rem;gap:.6rem}
+.guide ol,.guide ul{margin:0;padding-left:1.2rem;display:grid;gap:.3rem;max-width:80ch}
+a.btn{display:inline-block;text-decoration:none}

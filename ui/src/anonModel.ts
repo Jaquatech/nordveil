@@ -213,13 +213,17 @@ export function declaredFields(api: Api | undefined): Field[] {
   return [...fields.filter((f) => !f.reportable), ...fields.filter((f) => f.reportable)];
 }
 
-export function newAnonForm(apis: Api[]): AnonForm {
-  const api = releasedApis(apis)[0];
-  const preselected = declaredFields(api)
+// preselectedFields are the fields a new check starts with: those that are not reportable.
+export function preselectedFields(api: Api | undefined): string[] {
+  return declaredFields(api)
     .filter((f) => !f.reportable)
     .map((f) => f.name)
     .slice(0, MAX_FIELDS);
-  return { api: api?.slug ?? "", fields: preselected, mode: "all", lastN: "7", unit: "day", from: "", to: "", bucket: "auto", expect: {} };
+}
+
+export function newAnonForm(apis: Api[]): AnonForm {
+  const api = releasedApis(apis)[0];
+  return { api: api?.slug ?? "", fields: preselectedFields(api), mode: "all", lastN: "7", unit: "day", from: "", to: "", bucket: "auto", expect: {} };
 }
 
 // expectOf keeps the expected tag types of the chosen fields that have some, each list within the limit.

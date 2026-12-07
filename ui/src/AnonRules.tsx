@@ -18,7 +18,7 @@ export function AnonRules() {
         <div>
           <h1>HysHys rules</h1>
           <p className="sub">
-            What each tag in an anonymized message means, and the rules that make it. <a href="#/anon">Back to anonymization</a>
+            What each tag in an anonymized message means, and the rules that make it. <a className="btn quiet small" href="#/anon">Back to anonymization</a>
           </p>
         </div>
       </header>

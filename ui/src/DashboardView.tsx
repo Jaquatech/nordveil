@@ -55,7 +55,7 @@ export function DashboardView({ id }: { id: number }) {
         </header>
         <ErrorText message={loadError} />
         <p>
-          <a href="#/dashboards">Back to dashboards</a>
+          <a className="btn quiet small" href="#/dashboards">Back to dashboards</a>
         </p>
       </>
     );

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type Api, type AnonResult as Result } from "./api";
 import { AnonControls } from "./AnonControls";
+import { AnonGuide } from "./AnonGuide";
 import { AnonResult } from "./AnonResult";
-import { buildAnonDef, declaredFields, formFromAnonDef, newAnonForm, takeHandoff, type AnonForm } from "./anonModel";
+import { buildAnonDef, declaredFields, formFromAnonDef, newAnonForm, preselectedFields, takeHandoff, type AnonForm } from "./anonModel";
 import { ErrorText, go } from "./common";
 
 // NamePrompt asks for a name inline, then saves.
@@ -81,6 +82,18 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
   }, [templateId]);
 
   const def = form === null ? null : buildAnonDef(form);
+
+  // Another API has other fields: start from its own preselection and drop the old result.
+  function change(next: AnonForm) {
+    if (apis && form && next.api !== form.api) {
+      setForm({ ...next, fields: preselectedFields(apis.find((a) => a.slug === next.api)), expect: {} });
+      setResult(null);
+      setError("");
+      setStatus(null);
+      return;
+    }
+    setForm(next);
+  }
 
   async function run() {
     if (!form || !apis || def === null) return;
@@ -164,7 +177,7 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
         </header>
         <ErrorText message={loadError} />
         <p>
-          <a href="#/anon">Back to anonymization</a>
+          <a className="btn quiet small" href="#/anon">Back to anonymization</a>
         </p>
       </>
     );
@@ -177,14 +190,14 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
         <div>
           <h1>{templateId === null ? "New check" : tplName || "Template"}</h1>
           <p className="sub">
-            <a href="#/anon">Back to anonymization</a>
+            <a className="btn quiet small" href="#/anon">Back to anonymization</a>
           </p>
         </div>
       </header>
       <ErrorText message={error} />
       <div className="editor">
         <section className="panel">
-          <AnonControls form={form} apis={apis} onChange={setForm} />
+          <AnonControls form={form} apis={apis} onChange={change} />
           <div className="actions">
             <button className="btn" disabled={busy || def === null} onClick={run}>
               {busy ? (
@@ -218,10 +231,12 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
           {status && (
             <p>
               <span className="badge live">{status.text}</span>{" "}
-              {status.href && <a href={status.href}>Open</a>}
+              {status.href && <a className="btn quiet small" href={status.href}>Open</a>}
             </p>
           )}
         </section>
+        <div className="preview">
+        <AnonGuide />
         {result ? (
           <AnonResult key={result.ranAt + result.total} result={result} saved={false} />
         ) : (
@@ -234,6 +249,7 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
             </div>
           </section>
         )}
+        </div>
       </div>
     </>
   );

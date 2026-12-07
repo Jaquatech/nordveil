@@ -92,7 +92,7 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
       <section className="panel">
         <div className="panel-head">
           <h2>Tags and rules</h2>
-          <a href="#/anon/rules">HysHys rules</a>
+          <a className="btn quiet small" href="#/anon/rules">HysHys rules</a>
         </div>
         <AnonTags fields={result.fields} expect={result.definition.expect} catalogue={catalogue} />
       </section>

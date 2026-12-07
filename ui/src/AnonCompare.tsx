@@ -45,7 +45,7 @@ export function AnonCompare({ a, b }: { a: number; b: number }) {
       <div>
         <h1>Compare results</h1>
         <p className="sub">
-          <a href="#/anon">Back to anonymization</a>
+          <a className="btn quiet small" href="#/anon">Back to anonymization</a>
         </p>
       </div>
     </header>

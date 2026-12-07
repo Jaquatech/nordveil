@@ -40,7 +40,7 @@ export function ReportView({ id }: { id: number }) {
         </header>
         <ErrorText message={loadError} />
         <p>
-          <a href="#/reports">Back to reports</a>
+          <a className="btn quiet small" href="#/reports">Back to reports</a>
         </p>
       </>
     );
