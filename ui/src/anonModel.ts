@@ -4,6 +4,7 @@ import type {
   AnonBucketRow,
   AnonCounts,
   AnonDef,
+  AnonRange,
   AnonResult,
   AnonStatus,
   Field,
@@ -73,7 +74,7 @@ export type FilledBucket = AnonBucketRow & { empty: boolean };
 
 // nextLabel steps a bucket label (a wall time in the report's time zone) by one bucket. Labels are
 // "YYYY-MM-DD HH:00" (hour), "YYYY-MM-DD" (day, week) or "YYYY-MM" (month).
-function nextLabel(label: string, bucket: AnonResult["bucket"]): string {
+export function nextLabel(label: string, bucket: AnonResult["bucket"]): string {
   const t = Date.parse(bucket === "hour" ? label.replace(" ", "T") + ":00Z" : bucket === "month" ? `${label}-01T00:00:00Z` : `${label}T00:00:00Z`);
   const d = new Date(t);
   switch (bucket) {
@@ -182,15 +183,19 @@ export function bucketName(bucket: AnonResult["bucket"], label: string): string 
 
 export type RangeMode = "all" | "last" | "between";
 
-export interface AnonForm {
-  api: string;
-  fields: string[];
+// RangeFields are the date range and grouping part of a form; the data quality check shares it.
+export interface RangeFields {
   mode: RangeMode;
   lastN: string;
   unit: RangeUnit;
   from: string; // datetime-local
   to: string;
   bucket: AnonBucketName;
+}
+
+export interface AnonForm extends RangeFields {
+  api: string;
+  fields: string[];
   expect: Record<string, string[]>; // per chosen field the expected tag types; no entry is any
 }
 
@@ -241,6 +246,35 @@ export function browserZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
 
+// buildRange turns the range of a form into a definition range (null is all time), or undefined while the form is
+// not complete.
+export function buildRange(form: RangeFields): AnonRange | null | undefined {
+  if (form.mode === "last") {
+    const n = Number(form.lastN);
+    if (!Number.isInteger(n) || n < 1 || n > MAX_LAST) return undefined;
+    return { last: { n, unit: form.unit } };
+  }
+  if (form.mode === "between") {
+    const from = form.from === "" ? null : toRFC3339(form.from);
+    const to = form.to === "" ? null : toRFC3339(form.to);
+    if ((form.from !== "" && from === null) || (form.to !== "" && to === null)) return undefined;
+    if (from === null && to === null) return undefined;
+    if (from !== null && to !== null && Date.parse(from) > Date.parse(to)) return undefined;
+    return { from, to };
+  }
+  return null;
+}
+
+// rangeFields fills the range part of a form from a saved or resolved range.
+export function rangeFields(rg: AnonRange | null): Omit<RangeFields, "bucket"> {
+  const form: Omit<RangeFields, "bucket"> = { mode: "all", lastN: "7", unit: "day", from: "", to: "" };
+  if (rg?.last) return { ...form, mode: "last", lastN: String(rg.last.n), unit: rg.last.unit };
+  if (rg && (rg.from || rg.to)) {
+    return { ...form, mode: "between", from: rg.from ? toLocalInput(rg.from) : "", to: rg.to ? toLocalInput(rg.to) : "" };
+  }
+  return form;
+}
+
 // buildAnonDef turns the form into a definition, or null while the form is not complete.
 export function buildAnonDef(form: AnonForm): AnonDef | null {
   if (form.api === "" || form.fields.length < 1 || form.fields.length > MAX_FIELDS) return null;
@@ -248,40 +282,15 @@ export function buildAnonDef(form: AnonForm): AnonDef | null {
   const expect = expectOf(form);
   if (expect === null) return null;
   if (Object.keys(expect).length > 0) def.expect = expect;
-  if (form.mode === "last") {
-    const n = Number(form.lastN);
-    if (!Number.isInteger(n) || n < 1 || n > MAX_LAST) return null;
-    def.range = { last: { n, unit: form.unit } };
-  } else if (form.mode === "between") {
-    const from = form.from === "" ? null : toRFC3339(form.from);
-    const to = form.to === "" ? null : toRFC3339(form.to);
-    if ((form.from !== "" && from === null) || (form.to !== "" && to === null)) return null;
-    if (from === null && to === null) return null;
-    if (from !== null && to !== null && Date.parse(from) > Date.parse(to)) return null;
-    def.range = { from, to };
-  }
+  const range = buildRange(form);
+  if (range === undefined) return null;
+  def.range = range;
   return def;
 }
 
 // formFromDef fills the form from a saved or resolved definition.
 export function formFromAnonDef(def: AnonDef): AnonForm {
-  const form: AnonForm = {
-    api: def.api,
-    fields: def.fields,
-    mode: "all",
-    lastN: "7",
-    unit: "day",
-    from: "",
-    to: "",
-    bucket: def.bucket,
-    expect: def.expect ?? {},
-  };
-  const rg = def.range;
-  if (rg?.last) return { ...form, mode: "last", lastN: String(rg.last.n), unit: rg.last.unit };
-  if (rg && (rg.from || rg.to)) {
-    return { ...form, mode: "between", from: rg.from ? toLocalInput(rg.from) : "", to: rg.to ? toLocalInput(rg.to) : "" };
-  }
-  return form;
+  return { api: def.api, fields: def.fields, ...rangeFields(def.range), bucket: def.bucket, expect: def.expect ?? {} };
 }
 
 // describeRange says a range in words.

@@ -4,7 +4,7 @@ import { ChangePassword } from "./ChangePassword";
 import { ErrorText } from "./common";
 import { isAdmin } from "./session";
 
-export type Section = "dashboards" | "reports" | "apis" | "anon" | "users";
+export type Section = "dashboards" | "reports" | "apis" | "anon" | "dq" | "users";
 
 // Shell is the signed-in frame: sidebar with the navigation for the role and the account, and the page.
 // section is the current part of the navigation.
@@ -42,6 +42,7 @@ export function Shell({
       ? [
           { section: "apis" as const, href: "#/apis", label: "APIs" },
           { section: "anon" as const, href: "#/anon", label: "Anonymization" },
+          { section: "dq" as const, href: "#/dq", label: "Data quality" },
           { section: "users" as const, href: "#/users", label: "Users" },
         ]
       : []),

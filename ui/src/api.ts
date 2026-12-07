@@ -136,9 +136,6 @@ export const api = {
     );
     return res.records;
   },
-  // quality: the data quality of an API over a window of days (0 is all time). Counts only, no record value.
-  quality: (slug: string, days: number, signal?: AbortSignal) =>
-    request<QualityReport>("GET", `/api/apis/${enc(slug)}/quality?days=${days}`, undefined, signal),
   async listReports(): Promise<SavedReport[]> {
     return (await request<{ reports: SavedReport[] }>("GET", "/api/reports")).reports;
   },
@@ -182,6 +179,28 @@ export const api = {
     request<{ id: number }>("POST", "/api/anon/runs", { name, templateId, definition }),
   getAnonRun: (id: number) => request<AnonSaved>("GET", `/api/anon/runs/${id}`),
   deleteAnonRun: (id: number) => request<void>("DELETE", `/api/anon/runs/${id}`),
+  // The data quality check (admin only). dqRecords returns stored records; the rest returns counts and rules.
+  runDq: (body: DqDef, signal?: AbortSignal) => request<DqResult>("POST", "/api/dq/run", body, signal),
+  dqRecords: (body: DqRecordsBody, signal?: AbortSignal) =>
+    request<{ total: number; records: DqRecord[] }>("POST", "/api/dq/records", body, signal),
+  async dqSuggest(slug: string, signal?: AbortSignal): Promise<Record<string, DqRule>> {
+    return (await request<{ rules: Record<string, DqRule> }>("POST", "/api/dq/suggest", { api: slug }, signal)).rules;
+  },
+  async listDqTemplates(): Promise<DqTemplate[]> {
+    return (await request<{ templates: DqTemplate[] }>("GET", "/api/dq/templates")).templates;
+  },
+  createDqTemplate: (name: string, definition: DqDef) =>
+    request<DqTemplate>("POST", "/api/dq/templates", { name, definition }),
+  updateDqTemplate: (id: number, name: string, definition: DqDef) =>
+    request<DqTemplate>("PUT", `/api/dq/templates/${id}`, { name, definition }),
+  deleteDqTemplate: (id: number) => request<void>("DELETE", `/api/dq/templates/${id}`),
+  async listDqRuns(): Promise<DqRunSummary[]> {
+    return (await request<{ results: DqRunSummary[] }>("GET", "/api/dq/runs")).results;
+  },
+  saveDqRun: (name: string, templateId: number | null, definition: DqDef) =>
+    request<{ id: number }>("POST", "/api/dq/runs", { name, templateId, definition }),
+  getDqRun: (id: number) => request<DqSaved>("GET", `/api/dq/runs/${id}`),
+  deleteDqRun: (id: number) => request<void>("DELETE", `/api/dq/runs/${id}`),
 };
 
 // Anonymization check. The shapes follow core/anon.go. A record is "ok" when a field holds only placeholder tags,
@@ -342,29 +361,110 @@ export interface HysCatalogue {
   labels: HysLabel[];
 }
 
-// Data quality. The shapes follow core/quality.go. Counts and percentages only, never a record value.
-export interface QualityField {
-  name: string;
-  declared: boolean;
-  type: string; // empty for a field the schema does not declare
-  required: boolean;
-  present: number;
-  missing: number;
-  nulls: number;
-  invalid: number;
-  anonymized: number;
-  pii: { email: number; personalId: number; phone: number; iban: number };
+// Data quality check. The shapes follow core/dq.go and core/dq_query.go. A value is "ok", "invalid" (a rule failed),
+// "missing" (a required field is absent or empty) or "skipped" (only anonymization tags: no rule applies). A record
+// is never "skipped".
+export type DqStatus = "ok" | "invalid" | "missing" | "skipped";
+export type DqRecordStatus = Exclude<DqStatus, "skipped">;
+
+// DqRule: the rules of one field. Absent or false is no rule. notBefore is RFC 3339.
+export interface DqRule {
+  required?: boolean;
+  type?: boolean;
+  min?: number;
+  max?: number;
+  minLength?: number;
+  maxLength?: number;
+  pattern?: string;
+  allowed?: string[];
+  unique?: boolean;
+  notFuture?: boolean;
+  notBefore?: string;
 }
 
-export interface QualityReport {
-  records: number;
-  anonymizedRecords: number;
-  fields: QualityField[];
-  completeness: number | null; // percent; null when there is nothing to measure
-  validity: number | null; // percent; null when there is nothing to measure
-  privacy: "pass" | "fail" | "no data";
-  truncated: boolean;
+export interface DqDef {
+  api: string;
+  rules: Record<string, DqRule>;
+  range: AnonRange | null;
+  bucket: AnonBucketName;
+  tz: string;
+}
+
+export interface DqCounts {
+  ok: number;
+  invalid: number;
+  missing: number;
+}
+
+export type DqFieldCounts = DqCounts & { skipped: number };
+
+// checks: how many values failed each check; checks without a failure are left out.
+export type DqFieldResult = { name: string; checks: Record<string, number> } & DqFieldCounts;
+
+export interface DqBucketRow {
+  from: string;
+  to: string;
+  label: string;
+  total: number;
+  records: DqCounts;
+  fields: Record<string, DqFieldCounts>;
+}
+
+export interface DqResult {
+  definition: DqDef;
   ranAt: string;
+  total: number;
+  records: DqCounts;
+  fields: DqFieldResult[];
+  bucket: Exclude<AnonBucketName, "auto">;
+  series: DqBucketRow[];
+}
+
+export interface DqTemplate {
+  id: number;
+  name: string;
+  api: string;
+  definition: DqDef;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DqRunSummary {
+  id: number;
+  name: string;
+  api: string;
+  templateId: number | null;
+  createdAt: string;
+  total: number;
+  records: DqCounts;
+}
+
+export interface DqSaved {
+  id: number;
+  name: string;
+  api: string;
+  templateId: number | null;
+  createdAt: string;
+  definition: DqDef;
+  result: DqResult;
+}
+
+export interface DqRecordsBody {
+  definition: DqDef;
+  status: DqRecordStatus;
+  field?: string;
+  from?: string;
+  to?: string;
+  limit: number;
+  offset: number;
+}
+
+export interface DqRecord {
+  id: string;
+  receivedAt: string;
+  status: DqRecordStatus;
+  fields: Record<string, { status: DqStatus; checks: string[] }>;
+  data: unknown;
 }
 
 // Dashboards. The shapes follow core/dashboards.go.

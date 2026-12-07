@@ -8,7 +8,7 @@ import { buildAnonDef, declaredFields, formFromAnonDef, newAnonForm, preselected
 import { ErrorText, go } from "./common";
 
 // NamePrompt asks for a name inline, then saves.
-function NamePrompt({
+export function NamePrompt({
   label,
   busy,
   onSave,
