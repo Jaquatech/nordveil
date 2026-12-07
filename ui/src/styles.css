@@ -108,6 +108,11 @@ pre.code{background:var(--ink);color:#e4edff;border-radius:12px;padding:1rem;ove
 .chart-tip{position:absolute;z-index:1;top:0;transform:translate(-50%,calc(-100% - 10px));pointer-events:none;display:grid;gap:.1rem;background:var(--ink);color:#fff;border-radius:8px;padding:.4rem .65rem;font-size:.85rem;line-height:1.35;white-space:nowrap}
 .chart-tip span{color:#dbe5f2}
 
+/* Data quality editor: .dq-rules is the folded rules block of a ticked field */
+.dq-rules{margin:.2rem 0 .6rem 1.6rem}
+.dq-rules summary{cursor:pointer;font-size:.9rem;color:var(--ink)}
+.dq-rules .stack{margin-top:.5rem;gap:.6rem}
+
 /* Data quality: .stat-grid of .stat (.stat-label, .stat-value); .badge.fail for a failed privacy check */
 .stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1rem}
 .stat{border:1px solid var(--line);border-radius:12px;padding:.9rem 1rem;background:var(--frost);display:grid;gap:.35rem;align-content:start;min-width:0}

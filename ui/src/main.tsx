@@ -12,10 +12,13 @@ import { ApisPage } from "./ApisPage";
 import { DashboardEditor } from "./DashboardEditor";
 import { DashboardsPage } from "./DashboardsPage";
 import { DashboardView } from "./DashboardView";
+import { DqCompare } from "./DqCompare";
+import { DqEditor } from "./DqEditor";
+import { DqPage } from "./DqPage";
+import { DqSaved } from "./DqSaved";
 import { Login } from "./Login";
 import { ReportEditor } from "./ReportEditor";
 import { ReportsPage } from "./ReportsPage";
-import { QualityPage } from "./QualityPage";
 import { ReportView } from "./ReportView";
 import { Shell, type Section } from "./Shell";
 import { canBuild, isAdmin, SessionContext } from "./session";
@@ -33,7 +36,6 @@ type Route =
   | { page: "new" }
   | { page: "edit"; slug: string }
   | { page: "detail"; slug: string }
-  | { page: "quality"; slug: string }
   | { page: "reports" }
   | { page: "report-new" }
   | { page: "report"; id: number }
@@ -43,7 +45,12 @@ type Route =
   | { page: "anon-rules" }
   | { page: "anon-template"; id: number }
   | { page: "anon-run"; id: number }
-  | { page: "anon-compare"; a: number; b: number };
+  | { page: "anon-compare"; a: number; b: number }
+  | { page: "dq" }
+  | { page: "dq-new"; api: string | null }
+  | { page: "dq-template"; id: number }
+  | { page: "dq-run"; id: number }
+  | { page: "dq-compare"; a: number; b: number };
 
 function safeDecode(text: string): string {
   try {
@@ -54,9 +61,10 @@ function safeDecode(text: string): string {
 }
 
 // parseRoute reads #/dashboards, #/dashboards/new, #/dashboards/{id}/edit and #/dashboards/{id}, #/apis,
-// #/apis/new, #/apis/{slug}/edit, #/apis/{slug}/quality and #/apis/{slug}, #/reports, #/reports/new and
+// #/apis/new, #/apis/{slug}/edit and #/apis/{slug}, #/reports, #/reports/new and
 // #/reports/{id}, #/users, and #/anon, #/anon/new, #/anon/templates/{id}, #/anon/runs/{id} and
-// #/anon/compare?a=ID&b=ID, #/anon/rules. Any other hash shows the dashboards, the first page.
+// #/anon/compare?a=ID&b=ID, #/anon/rules, and #/dq, #/dq/new (or #/dq/new?api={slug}), #/dq/templates/{id},
+// #/dq/runs/{id} and #/dq/compare?a=ID&b=ID. Any other hash shows the dashboards, the first page.
 export function parseRoute(hash: string): Route {
   const d = /^#\/dashboards(?:\/(.+))?$/.exec(hash);
   if (d) {
@@ -93,14 +101,29 @@ export function parseRoute(hash: string): Route {
     }
     return { page: "anon" };
   }
+  const q = /^#\/dq(?:\/([^?]+))?(?:\?(.*))?$/.exec(hash);
+  if (q) {
+    const [, path, query] = q;
+    const params = new URLSearchParams(query ?? "");
+    if (path === undefined) return { page: "dq" };
+    if (path === "new") return { page: "dq-new", api: params.get("api") };
+    const tpl = /^templates\/(\d+)$/.exec(path);
+    if (tpl) return { page: "dq-template", id: Number(tpl[1]) };
+    const run = /^runs\/(\d+)$/.exec(path);
+    if (run) return { page: "dq-run", id: Number(run[1]) };
+    if (path === "compare") {
+      const a = Number(params.get("a"));
+      const b = Number(params.get("b"));
+      if (Number.isInteger(a) && Number.isInteger(b) && a > 0 && b > 0) return { page: "dq-compare", a, b };
+    }
+    return { page: "dq" };
+  }
   const m = /^#\/apis(?:\/(.+))?$/.exec(hash);
   if (!m) return { page: "dashboards" };
   if (m[1] === undefined) return { page: "list" };
   if (m[1] === "new") return { page: "new" };
   const edit = /^(.+)\/edit$/.exec(m[1]);
   if (edit) return { page: "edit", slug: safeDecode(edit[1]) };
-  const quality = /^(.+)\/quality$/.exec(m[1]);
-  if (quality) return { page: "quality", slug: safeDecode(quality[1]) };
   return { page: "detail", slug: safeDecode(m[1]) };
 }
 
@@ -110,6 +133,7 @@ function sectionOf(route: Route): Section {
   if (route.page === "reports" || route.page.startsWith("report")) return "reports";
   if (route.page === "users") return "users";
   if (route.page.startsWith("anon")) return "anon";
+  if (route.page === "dq" || route.page.startsWith("dq-")) return "dq";
   return "apis";
 }
 
@@ -125,8 +149,12 @@ function allowed(route: Route, role: Account["role"]): boolean {
     case "new":
     case "edit":
     case "detail":
-    case "quality":
     case "users":
+    case "dq":
+    case "dq-new":
+    case "dq-template":
+    case "dq-run":
+    case "dq-compare":
     case "anon":
     case "anon-new":
     case "anon-rules":
@@ -197,7 +225,6 @@ function App() {
         {shown.page === "new" && <ApiBuilder />}
         {shown.page === "edit" && <ApiEdit key={shown.slug} slug={shown.slug} />}
         {shown.page === "detail" && <ApiDetail key={shown.slug} slug={shown.slug} />}
-        {shown.page === "quality" && <QualityPage key={shown.slug} slug={shown.slug} />}
         {shown.page === "reports" && <ReportsPage />}
         {shown.page === "report-new" && <ReportEditor key="new" id={null} />}
         {shown.page === "report" &&
@@ -213,6 +240,11 @@ function App() {
         {shown.page === "anon-template" && <AnonEditor key={`t${shown.id}`} templateId={shown.id} />}
         {shown.page === "anon-run" && <AnonSaved key={shown.id} id={shown.id} />}
         {shown.page === "anon-compare" && <AnonCompare key={`${shown.a}-${shown.b}`} a={shown.a} b={shown.b} />}
+        {shown.page === "dq" && <DqPage />}
+        {shown.page === "dq-new" && <DqEditor key={`new-${shown.api ?? ""}`} templateId={null} initialApi={shown.api} />}
+        {shown.page === "dq-template" && <DqEditor key={`t${shown.id}`} templateId={shown.id} initialApi={null} />}
+        {shown.page === "dq-run" && <DqSaved key={shown.id} id={shown.id} />}
+        {shown.page === "dq-compare" && <DqCompare key={`${shown.a}-${shown.b}`} a={shown.a} b={shown.b} />}
       </Shell>
     </SessionContext.Provider>
   );
