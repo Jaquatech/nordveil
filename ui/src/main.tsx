@@ -20,6 +20,7 @@ import { Login } from "./Login";
 import { ReportEditor } from "./ReportEditor";
 import { ReportsPage } from "./ReportsPage";
 import { ReportView } from "./ReportView";
+import { SettingsPage } from "./SettingsPage";
 import { Shell, type Section } from "./Shell";
 import { canBuild, isAdmin, SessionContext } from "./session";
 import { UsersPage } from "./UsersPage";
@@ -40,6 +41,7 @@ type Route =
   | { page: "report-new" }
   | { page: "report"; id: number }
   | { page: "users" }
+  | { page: "settings" }
   | { page: "anon" }
   | { page: "anon-new" }
   | { page: "anon-rules" }
@@ -83,6 +85,7 @@ export function parseRoute(hash: string): Route {
     return { page: "reports" };
   }
   if (hash === "#/users") return { page: "users" };
+  if (hash === "#/settings") return { page: "settings" };
   const n = /^#\/anon(?:\/([^?]+))?(?:\?(.*))?$/.exec(hash);
   if (n) {
     const [, path, query] = n;
@@ -132,6 +135,7 @@ function sectionOf(route: Route): Section {
   if (route.page.startsWith("dashboard")) return "dashboards";
   if (route.page === "reports" || route.page.startsWith("report")) return "reports";
   if (route.page === "users") return "users";
+  if (route.page === "settings") return "settings";
   if (route.page.startsWith("anon")) return "anon";
   if (route.page === "dq" || route.page.startsWith("dq-")) return "dq";
   return "apis";
@@ -150,6 +154,7 @@ function allowed(route: Route, role: Account["role"]): boolean {
     case "edit":
     case "detail":
     case "users":
+    case "settings":
     case "dq":
     case "dq-new":
     case "dq-template":
@@ -234,6 +239,7 @@ function App() {
             <ReportEditor key={shown.id} id={shown.id} />
           ))}
         {shown.page === "users" && <UsersPage />}
+        {shown.page === "settings" && <SettingsPage />}
         {shown.page === "anon" && <AnonPage />}
         {shown.page === "anon-new" && <AnonEditor key="new" templateId={null} />}
         {shown.page === "anon-rules" && <AnonRules />}

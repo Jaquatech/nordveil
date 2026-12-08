@@ -97,6 +97,9 @@ func (s *Server) apiRoutes() []apiRoute {
 		{"POST /api/dq/runs", adminOnly, s.createDQRun},
 		{"GET /api/dq/runs/{id}", adminOnly, s.getDQRun},
 		{"DELETE /api/dq/runs/{id}", adminOnly, s.deleteDQRun},
+		// Configuration package: definitions only, no users, tokens or data.
+		{"GET /api/config/export", adminOnly, s.exportConfig},
+		{"POST /api/config/import", adminOnly, s.importConfig},
 		{"GET /api/users", adminOnly, s.listUsers},
 		{"POST /api/users", adminOnly, s.createUser},
 		{"PUT /api/users/{id}", adminOnly, s.updateUser},

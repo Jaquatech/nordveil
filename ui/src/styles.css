@@ -200,3 +200,5 @@ table.messages .field-status{align-items:baseline}
 .btn.danger{background:#c9364d;border-color:#c9364d;color:#fff}
 .btn.danger:hover{background:#a82a3e}
 .record-dialog.wide{width:min(1100px,94vw)}
+
+.nav-group{display:block;margin:1rem 0 .25rem;padding:0 .75rem;font-size:.75rem;opacity:.6}

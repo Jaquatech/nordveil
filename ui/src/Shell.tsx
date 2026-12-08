@@ -1,10 +1,10 @@
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { api, errorText, type Account } from "./api";
 import { ChangePassword } from "./ChangePassword";
 import { ErrorText } from "./common";
 import { isAdmin } from "./session";
 
-export type Section = "dashboards" | "reports" | "apis" | "anon" | "dq" | "users";
+export type Section = "dashboards" | "reports" | "apis" | "anon" | "dq" | "users" | "settings";
 
 // Shell is the signed-in frame: sidebar with the navigation for the role and the account, and the page.
 // section is the current part of the navigation.
@@ -35,7 +35,7 @@ export function Shell({
   }
 
   // Admins see everything; reporters and viewers see dashboards and reports only.
-  const items: { section: Section; href: string; label: string }[] = [
+  const items: { section: Section; href: string; label: string; group?: string }[] = [
     { section: "dashboards", href: "#/dashboards", label: "Dashboards" },
     { section: "reports", href: "#/reports", label: "Reports" },
     ...(isAdmin(account.role)
@@ -43,7 +43,8 @@ export function Shell({
           { section: "apis" as const, href: "#/apis", label: "APIs" },
           { section: "anon" as const, href: "#/anon", label: "Anonymization" },
           { section: "dq" as const, href: "#/dq", label: "Data quality" },
-          { section: "users" as const, href: "#/users", label: "Users" },
+          { section: "users" as const, href: "#/users", label: "Users", group: "Platform" },
+          { section: "settings" as const, href: "#/settings", label: "Settings" },
         ]
       : []),
   ];
@@ -57,14 +58,16 @@ export function Shell({
         </a>
         <nav className="nav">
           {items.map((item) => (
-            <a
-              key={item.section}
-              href={item.href}
-              className={section === item.section ? "on" : undefined}
-              aria-current={section === item.section ? "page" : undefined}
-            >
-              {item.label}
-            </a>
+            <Fragment key={item.section}>
+              {item.group && <span className="nav-group">{item.group}</span>}
+              <a
+                href={item.href}
+                className={section === item.section ? "on" : undefined}
+                aria-current={section === item.section ? "page" : undefined}
+              >
+                {item.label}
+              </a>
+            </Fragment>
           ))}
         </nav>
         <div className="side-foot">

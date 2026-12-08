@@ -51,6 +51,15 @@ export interface UserRow {
   createdAt: string;
 }
 
+// ImportItem is what an import does with one entry of a configuration file.
+export interface ImportItem {
+  type: string;
+  name: string;
+  api?: string;
+  action: "add" | "skip" | "invalid";
+  note?: string;
+}
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -99,6 +108,9 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 const enc = encodeURIComponent;
 
 export const api = {
+  exportConfig: () => request<unknown>("GET", "/api/config/export"),
+  importConfig: (pack: unknown, apply: boolean) =>
+    request<{ applied: boolean; items: ImportItem[] }>("POST", "/api/config/import", { apply, package: pack }),
   me: () => request<Account>("GET", "/api/auth/me"),
   login: (username: string, password: string) =>
     request<Account>("POST", "/api/auth/login", { username, password }),

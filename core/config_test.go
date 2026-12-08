@@ -1,0 +1,75 @@
+package main
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/Jaquatech/nordveil/internal/schema"
+)
+
+func testPackage() configPackage {
+	fields := []schema.Field{{Name: "amount", Type: "number", Required: true, Reportable: true}}
+	return configPackage{Format: configFormat, Version: configVersion,
+		APIs: []configAPI{{Slug: "sales", Name: "Sales", Fields: fields, Released: fields}},
+		Reports: []configReport{{ID: 7, Name: "Count", API: "sales",
+			Definition: json.RawMessage(`{"api":"sales","tz":"UTC","measure":{"op":"count"},"chart":"bar"}`)}},
+		Dashboards: []configDashboard{{Name: "Main", Definition: dashboardDef{
+			Tiles: []tile{{ReportID: 7, Width: "half"}, {ReportID: 99, Width: "full"}}}}},
+	}
+}
+
+func actions(p *configPlan) string {
+	var out []string
+	for _, i := range p.items {
+		out = append(out, i.Type+":"+i.Action)
+	}
+	return strings.Join(out, " ")
+}
+
+func TestPlanImportIntoEmptyEnvironment(t *testing.T) {
+	p, err := planImport(testPackage(), stateOf(configPackage{}), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(p); got != "API:add Report:add Dashboard:add" {
+		t.Fatalf("actions %q: %+v", got, p.items)
+	}
+	if tiles := p.dashboards[0].Definition.Tiles; len(tiles) != 1 || tiles[0].ReportID != 7 {
+		t.Errorf("a tile without its report must be left out: %+v", tiles)
+	}
+}
+
+func TestPlanImportSkipsWhatExists(t *testing.T) {
+	have := testPackage()
+	have.Reports[0].ID = 3
+	p, err := planImport(testPackage(), stateOf(have), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := actions(p); got != "API:skip Report:skip Dashboard:skip" {
+		t.Fatalf("actions %q", got)
+	}
+	if p.reportIDs[7] != 3 {
+		t.Errorf("existing report id: %v", p.reportIDs)
+	}
+}
+
+func TestPlanImportRefusesOtherFiles(t *testing.T) {
+	if _, err := planImport(configPackage{}, stateOf(configPackage{}), time.Now()); err == nil {
+		t.Error("an unknown file must be refused")
+	}
+}
+
+func TestConfigPackageHoldsNoSecrets(t *testing.T) {
+	b, err := json.Marshal(testPackage())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, word := range []string{"token", "password", "hash", "users"} {
+		if strings.Contains(strings.ToLower(string(b)), word) {
+			t.Errorf("package mentions %q", word)
+		}
+	}
+}
