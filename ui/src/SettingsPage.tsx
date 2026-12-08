@@ -82,9 +82,11 @@ export function SettingsPage() {
       <p className="hint">
         Report filters and data quality rules can contain values you typed or accepted. Check the file before sharing it.
       </p>
-      <button className="btn" onClick={exportFile} disabled={busy}>
-        Export configuration
-      </button>
+      <p>
+        <button className="btn" onClick={exportFile} disabled={busy}>
+          Export configuration
+        </button>
+      </p>
 
       <h2>Import configuration</h2>
       <p>
@@ -122,9 +124,11 @@ export function SettingsPage() {
             </tbody>
           </table>
           {!applied && (
-            <button className="btn" onClick={apply} disabled={busy || adds === 0}>
-              Import {adds} item(s)
-            </button>
+            <p>
+              <button className="btn" onClick={apply} disabled={busy || adds === 0}>
+                Import {adds} item(s)
+              </button>
+            </p>
           )}
         </>
       )}
