@@ -15,6 +15,7 @@ Data gateway: define an API, release it, ingest records, report on them. Dev on 
 | `internal/clickhouse` | Minimal HTTP client |
 | `internal/web` | JSON replies, bearer auth, server, health probe |
 | `deploy/docker-compose.yml` | postgres, clickhouse, core (127.0.0.1:6100), agent (127.0.0.1:6101) |
+| `docs/` | Architecture diagrams (`nordveil-overview.png`, `hyshys-demo-flow.png`) and `DEMO.md` (Windows/macOS Docker demo setup with HysHys and sample APIs) |
 | `scripts/` | `dev-init.ps1` (local secrets), `smoke.ps1` (end-to-end check, including the roles), `smoke-anon.ps1` (end-to-end check of the anonymization check, run separately), `smoke-dq.ps1` (same for the data quality check, run separately) |
 
 ## Behaviour

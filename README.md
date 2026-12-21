@@ -2,7 +2,11 @@
 
 Data gateway and analytics platform: create APIs, ingest data, report on it in near real time.
 
-## Run locally (Windows, Docker Desktop)
+![Nordveil overview: define an API, send data, analyse and verify it](docs/nordveil-overview.png)
+
+## Run locally (Docker Desktop)
+
+### Windows (PowerShell)
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\dev-init.ps1     # once: creates deploy\.env
@@ -10,65 +14,40 @@ docker compose -f deploy\docker-compose.yml up -d --build
 powershell -ExecutionPolicy Bypass -File scripts\smoke.ps1
 ```
 
+### macOS / Linux (bash)
+
+```bash
+[ -f deploy/.env ] || {
+  for k in POSTGRES_PASSWORD CLICKHOUSE_PASSWORD ADMIN_TOKEN INTERNAL_TOKEN ADMIN_PASSWORD; do
+    echo "$k=$(openssl rand -hex 24)"
+  done
+  echo "ADMIN_USER=admin"
+} > deploy/.env
+docker compose -f deploy/docker-compose.yml up -d --build
+```
+
 | Service | Address |
 |---|---|
+| core (management & UI) | http://127.0.0.1:6100 |
 | agent (ingest) | http://127.0.0.1:6101 |
-| core (management) | http://127.0.0.1:6100 |
 | postgres | 127.0.0.1:6102 |
 | clickhouse | 127.0.0.1:6103 |
 
-Stop with `docker compose -f deploy\docker-compose.yml down` (data stays in volumes).
+Stop with `docker compose -f deploy/docker-compose.yml down` (data stays in volumes).
 
-## Install on a Mac (Nordveil and HysHys)
+## Demo with HysHys (anonymized ingest)
 
-Not yet tested on a Mac. You need Docker Desktop (running), git, and a GitHub sign-in with access to both repositories.
+[HysHys](https://github.com/Jaquatech/hyshys) is the companion privacy proxy. When placed in front of Nordveil, HysHys Relay (`:6112`) masks personal data in incoming JSON records before forwarding them to the Nordveil agent (`:6101`).
 
-If git cannot sign in, install the GitHub CLI (`brew install gh`) and run `gh auth login`.
+![Data is masked first, then stored and analysed](docs/hyshys-demo-flow.png)
 
-1. Clone both repositories into the same folder:
+Quick connection (with both apps running in Docker on the same computer):
+1. Clone [HysHys](https://github.com/Jaquatech/hyshys) next to `nordveil` and start it with `docker compose up -d --build`.
+2. Open HysHys at http://localhost:6110, create its admin user, and add a relay route pointing to `http://host.docker.internal:6101/v1/ingest/<api-slug>`.
+3. Open Nordveil at http://localhost:6100, create and release the API, and create a client token.
+4. Send JSON records to `http://localhost:6112/r/<route-id>` with `Authorization: Bearer <nordveil-client-token>`.
 
-   ```bash
-   git clone https://github.com/Jaquatech/nordveil.git
-   git clone https://github.com/Jaquatech/hyshys.git
-   ```
-
-2. Create Nordveil's settings (once; an existing file is kept) and start it:
-
-   ```bash
-   cd nordveil
-   [ -f deploy/.env ] || {
-     for k in POSTGRES_PASSWORD CLICKHOUSE_PASSWORD ADMIN_TOKEN INTERNAL_TOKEN ADMIN_PASSWORD; do
-       echo "$k=$(openssl rand -hex 24)"
-     done
-     echo "ADMIN_USER=admin"
-   } > deploy/.env
-   docker compose -f deploy/docker-compose.yml up -d --build
-   ```
-
-3. Start HysHys:
-
-   ```bash
-   cd ../hyshys
-   docker compose up -d --build
-   ```
-
-4. Open Nordveil at http://localhost:6100 and sign in as `admin` with `ADMIN_PASSWORD` from `deploy/.env`. Open HysHys at http://localhost:6110 and create its admin user.
-
-5. Optional: bring your configuration from another computer. There, use **Settings > Export configuration**; on the Mac, use **Settings > Import configuration**. This adds APIs, reports, dashboards and templates. Create new client tokens afterwards. Received data and users are not moved.
-
-6. Connect them:
-   - In Nordveil, create an API and release it (skip this for imported APIs), then create a client token.
-   - In HysHys, add a relay route with the target `http://host.docker.internal:6101/v1/ingest/<api-name>`.
-   - Send a record through HysHys, using your route id and token. The body must have the API's required fields.
-
-   ```bash
-   curl -X POST http://localhost:6112/r/<route-id> \
-     -H "Authorization: Bearer <token>" \
-     -H "Content-Type: application/json" \
-     -d '{"<field>": "<value>"}'
-   ```
-
-To update later, run `git pull` in each folder and repeat its `docker compose ... up -d --build` command. Stop with `docker compose ... down`; data stays in Docker volumes.
+For the full Windows and macOS setup, HysHys rule configuration, three sample APIs (Sales, Tickets, Mobile connections), and a step-by-step demo walkthrough, see **[docs/DEMO.md](docs/DEMO.md)**.
 
 ## Use the admin UI
 
@@ -117,7 +96,8 @@ The first administrator is created at startup, while the database has no users, 
 Delete `login.json` and `nv.txt` when you are done. Sessions last 12 hours. `POST /api/auth/logout` ends one.
 
 - `ADMIN_PASSWORD` is used only when no user exists yet. Changing it later does nothing. To change a password, use **Change password** in the sidebar, or an administrator sets it on the **Users** page.
+- **Settings > Export / Import configuration** copies APIs, reports, dashboards, and check templates between installations (never users, client tokens, saved results, or received records).
 - After editing `deploy\.env`, run `docker compose -f deploy\docker-compose.yml up -d` to apply it.
 - Set `COOKIE_SECURE=true` only when core is served over HTTPS.
 
-Code map and rules: [AGENTS.md](AGENTS.md).
+Demo setup with HysHys: [docs/DEMO.md](docs/DEMO.md). Code map and rules: [AGENTS.md](AGENTS.md).
