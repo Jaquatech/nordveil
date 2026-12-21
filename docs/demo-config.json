@@ -1,0 +1,531 @@
+{
+  "format": "nordveil-config",
+  "version": 1,
+  "exportedAt": "2026-12-08T15:39:21Z",
+  "apis": [
+    {
+      "slug": "mobile-connection-data-api",
+      "name": "Mobile connection data-api",
+      "fields": [
+        {
+          "name": "event_id",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "start_time",
+          "type": "datetime",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "connection_type",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "network",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "duration_seconds",
+          "type": "integer",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "data_mb",
+          "type": "decimal",
+          "required": false,
+          "reportable": true,
+          "decimals": 3
+        },
+        {
+          "name": "dropped",
+          "type": "boolean",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "msisdn",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "imsi",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "imei",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "ip_address",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        }
+      ],
+      "releasedFields": [
+        {
+          "name": "event_id",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "start_time",
+          "type": "datetime",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "connection_type",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "network",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "region",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "duration_seconds",
+          "type": "integer",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "data_mb",
+          "type": "decimal",
+          "required": false,
+          "reportable": true,
+          "decimals": 3
+        },
+        {
+          "name": "dropped",
+          "type": "boolean",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "msisdn",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "imsi",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "imei",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "ip_address",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        }
+      ]
+    },
+    {
+      "slug": "sales-data-api",
+      "name": "Sales data-api",
+      "fields": [
+        {
+          "name": "order_id",
+          "type": "string",
+          "required": true,
+          "reportable": false
+        },
+        {
+          "name": "order_date",
+          "type": "datetime",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "office",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "product",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "required": true,
+          "reportable": true,
+          "decimals": 2
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "customer_name",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "customer_email",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "customer_phone",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "iban",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        }
+      ],
+      "releasedFields": [
+        {
+          "name": "order_id",
+          "type": "string",
+          "required": true,
+          "reportable": false
+        },
+        {
+          "name": "order_date",
+          "type": "datetime",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "office",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "product",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "quantity",
+          "type": "integer",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "amount",
+          "type": "decimal",
+          "required": true,
+          "reportable": true,
+          "decimals": 2
+        },
+        {
+          "name": "channel",
+          "type": "string",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "customer_name",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "customer_email",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "customer_phone",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "iban",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        }
+      ]
+    },
+    {
+      "slug": "ticket-data-api",
+      "name": "Ticket data-api",
+      "fields": [
+        {
+          "name": "ticket_id",
+          "type": "string",
+          "required": true,
+          "reportable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "team",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "resolution_minutes",
+          "type": "integer",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "sla_met",
+          "type": "boolean",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "requester_name",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "requester_email",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        }
+      ],
+      "releasedFields": [
+        {
+          "name": "ticket_id",
+          "type": "string",
+          "required": true,
+          "reportable": false
+        },
+        {
+          "name": "created_at",
+          "type": "datetime",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "priority",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "category",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "team",
+          "type": "string",
+          "required": true,
+          "reportable": true
+        },
+        {
+          "name": "resolution_minutes",
+          "type": "integer",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "sla_met",
+          "type": "boolean",
+          "required": false,
+          "reportable": true
+        },
+        {
+          "name": "requester_name",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "requester_email",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        },
+        {
+          "name": "description",
+          "type": "string",
+          "required": false,
+          "reportable": false
+        }
+      ]
+    }
+  ],
+  "reports": [],
+  "dashboards": [],
+  "anonTemplates": [
+    {
+      "name": "Sales data",
+      "api": "sales-data-api",
+      "definition": {
+        "tz": "Europe/Helsinki",
+        "api": "sales-data-api",
+        "range": null,
+        "bucket": "hour",
+        "fields": [
+          "iban",
+          "customer_phone",
+          "customer_email",
+          "customer_name"
+        ]
+      }
+    }
+  ],
+  "dqTemplates": [
+    {
+      "name": "Sales data quality",
+      "api": "sales-data-api",
+      "definition": {
+        "tz": "Europe/Helsinki",
+        "api": "sales-data-api",
+        "range": null,
+        "rules": {
+          "iban": {
+            "type": true
+          },
+          "amount": {
+            "min": 0,
+            "type": true,
+            "required": true
+          },
+          "office": {
+            "type": true,
+            "allowed": [
+              "Helsinki",
+              "Oulu",
+              "Tampere"
+            ],
+            "required": true
+          },
+          "channel": {
+            "type": true
+          },
+          "product": {
+            "type": true,
+            "allowed": [
+              "Gateway",
+              "License",
+              "Router X2",
+              "Sensor"
+            ],
+            "required": true
+          },
+          "order_id": {
+            "type": true,
+            "unique": true,
+            "required": true
+          },
+          "quantity": {
+            "min": 0,
+            "type": true,
+            "required": true
+          },
+          "order_date": {
+            "type": true,
+            "required": true,
+            "notFuture": true
+          },
+          "customer_name": {
+            "type": true
+          },
+          "customer_email": {
+            "type": true
+          },
+          "customer_phone": {
+            "type": true
+          }
+        },
+        "bucket": "auto"
+      }
+    }
+  ]
+}

@@ -47,7 +47,7 @@ Quick connection (with both apps running in Docker on the same computer):
 3. Open Nordveil at http://localhost:6100, create and release the API, and create a client token.
 4. Send JSON records to `http://localhost:6112/r/<route-id>` with `Authorization: Bearer <nordveil-client-token>`.
 
-For the full Windows and macOS setup, HysHys rule configuration, three sample APIs (Sales, Tickets, Mobile connections), and a step-by-step demo walkthrough, see **[docs/DEMO.md](docs/DEMO.md)**.
+For the full Windows and macOS setup, HysHys rule configuration, three sample APIs (Sales, Tickets, Mobile connections), and a step-by-step demo walkthrough, see **[docs/DEMO.md](docs/DEMO.md)**. You can import **[docs/demo-config.json](docs/demo-config.json)** under **Settings > Import configuration** to load the three demo APIs and starter check templates automatically.
 
 ## Use the admin UI
 

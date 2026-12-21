@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -71,5 +72,24 @@ func TestConfigPackageHoldsNoSecrets(t *testing.T) {
 		if strings.Contains(strings.ToLower(string(b)), word) {
 			t.Errorf("package mentions %q", word)
 		}
+	}
+}
+
+func TestDemoConfigPackage(t *testing.T) {
+	b, err := os.ReadFile("../docs/demo-config.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pkg configPackage
+	if err := json.Unmarshal(b, &pkg); err != nil {
+		t.Fatal(err)
+	}
+	p, err := planImport(pkg, stateOf(configPackage{}), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "API:add API:add API:add Anonymization template:add Data quality template:add"
+	if got := actions(p); got != want {
+		t.Fatalf("actions %q, want %q: %+v", got, want, p.items)
 	}
 }

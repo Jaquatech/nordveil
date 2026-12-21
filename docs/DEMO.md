@@ -95,9 +95,9 @@ docker compose up -d --build
 - **Nordveil:** open http://localhost:6100 and sign in as `admin` with `ADMIN_PASSWORD` from `deploy/.env`.
 - **HysHys:** open http://localhost:6110 and create its first admin user.
 
-### Optional: import an existing demo configuration
-To move a ready-made demo setup to another computer:
-- **Nordveil:** on the source machine use **Settings > Export configuration**; on the new machine use **Settings > Import configuration**. This adds missing APIs, reports, dashboards, and check templates. Users, client tokens, saved results, and received records are not exported — create new client tokens afterwards.
+### Optional: import the demo configuration (or an existing setup)
+- **Nordveil (fastest):** open **Settings > Import configuration** and import **[docs/demo-config.json](demo-config.json)**. It adds all three demo APIs already released (`sales-data-api`, `ticket-data-api`, `mobile-connection-data-api`) plus the **Sales data** anonymization template and **Sales data quality** data quality template in one step. Then only create a client token for each API.
+- **Between machines:** on the source machine use **Settings > Export configuration**; on the new machine use **Settings > Import configuration**. This adds missing APIs, reports, dashboards, and check templates. Users, client tokens, saved results, and received records are not exported — create new client tokens afterwards.
 - **HysHys:** use **Settings** export/import to copy rules, rule sets, and relay routes in the same way.
 
 ## 2. Configure HysHys rules
@@ -118,13 +118,13 @@ You can either enable them globally on HysHys's **Rules** page (applies to the `
 **Required (`R`)** fields are validated on ingest (batches are all-or-nothing; extra fields are stored too). **Reportable (`Rep`)** fields can be used in reports and dashboards. Leave personal-data fields **not reportable**, because records with an anonymization placeholder (such as `<EMAIL_1>`) in a field used by a report are excluded from that report.
 
 For each sample API below:
-1. In Nordveil, open **APIs > New API**, enter the name and fields (the slug auto-fills from the name), save, click **Release**, and create a **Client token** (`nv_...`). Skip creating/releasing if you imported the API. The agent picks up releases and token revocations within 5 seconds.
+1. In Nordveil, either import **[docs/demo-config.json](demo-config.json)** under **Settings > Import configuration** (adds all three APIs already released plus the starter templates), or create each API manually under **APIs > New API** and click **Release**. Then open each API and create a **Client token** (`nv_...`). The agent picks up releases and token revocations within 5 seconds.
 2. In HysHys, open **Relay routes** and add a route targeting Nordveil inside Docker:
    - Target URL: `http://host.docker.internal:6101/v1/ingest/<api-slug>`
    - Method: `POST`
    - Note: HysHys's Relay routes page may show internal container port `8792` in examples. From your computer (outside Docker), always send to port **`6112`**: `http://localhost:6112/r/<route-id>`.
 
-### 1. Sales data (`sales-data`, route `sales`)
+### 1. Sales data-api (`sales-data-api`, route `sales`)
 
 | Field | Type | R | Rep | Personal data |
 |---|---|---|---|---|
@@ -175,7 +175,7 @@ $body = '{"order_id":"SO-10001","order_date":"2026-12-07T10:15:00+02:00","office
 Invoke-RestMethod -Method Post -Uri 'http://localhost:6112/r/sales' -Headers $headers -ContentType 'application/json' -Body $body
 ```
 
-### 2. Ticket data (`ticket-data`, route `tickets`)
+### 2. Ticket data-api (`ticket-data-api`, route `tickets`)
 
 | Field | Type | R | Rep | Personal data |
 |---|---|---|---|---|
@@ -228,16 +228,16 @@ $body = '{"ticket_id":"INC-20001","created_at":"2026-12-07T09:02:00+02:00","prio
 Invoke-RestMethod -Method Post -Uri 'http://localhost:6112/r/tickets' -Headers $headers -ContentType 'application/json' -Body $body
 ```
 
-### 3. Mobile connection data (`mobile-connection-data`, route `mobile`)
+### 3. Mobile connection data-api (`mobile-connection-data-api`, route `mobile`)
 
 | Field | Type | R | Rep | Personal data |
 |---|---|---|---|---|
-| `event_id` | string | yes | | |
+| `event_id` | string | yes | yes | |
 | `start_time` | datetime | yes | yes | |
 | `connection_type` | string | yes | yes | |
 | `network` | string | yes | yes | |
 | `region` | string | yes | yes | |
-| `duration_seconds` | integer | yes | yes | |
+| `duration_seconds` | integer | | yes | |
 | `data_mb` | decimal (3) | | yes | |
 | `dropped` | boolean | | yes | |
 | `msisdn` | string | | | phone number |
@@ -286,7 +286,7 @@ Invoke-RestMethod -Method Post -Uri 'http://localhost:6112/r/mobile' -Headers $h
 To show **Not anonymized**, **Possible leaks**, **duplicate**, and **min** violations during a live demo, send one fictional record **directly to Nordveil** (bypassing HysHys on port `6101`):
 
 ```bash
-curl -X POST http://localhost:6101/v1/ingest/sales-data \
+curl -X POST http://localhost:6101/v1/ingest/sales-data-api \
   -H "Authorization: Bearer <nordveil-client-token>" \
   -H "Content-Type: application/json" \
   -d '{"order_id":"SO-10001","order_date":"2026-12-07T10:20:00+02:00","office":"Oulu","product":"Sensor","quantity":-1,"amount":-5.00,"channel":"web","customer_name":"Testi Henkilo","customer_email":"leak.test@example.com","customer_phone":"+358501112233","iban":"FI2112345600000785"}'
@@ -295,21 +295,21 @@ curl -X POST http://localhost:6101/v1/ingest/sales-data \
 ```powershell
 $headers = @{ Authorization = 'Bearer <nordveil-client-token>' }
 $body = '{"order_id":"SO-10001","order_date":"2026-12-07T10:20:00+02:00","office":"Oulu","product":"Sensor","quantity":-1,"amount":-5.00,"channel":"web","customer_name":"Testi Henkilo","customer_email":"leak.test@example.com","customer_phone":"+358501112233","iban":"FI2112345600000785"}'
-Invoke-RestMethod -Method Post -Uri 'http://localhost:6101/v1/ingest/sales-data' -Headers $headers -ContentType 'application/json' -Body $body
+Invoke-RestMethod -Method Post -Uri 'http://localhost:6101/v1/ingest/sales-data-api' -Headers $headers -ContentType 'application/json' -Body $body
 ```
 
 ## 4. Demo walkthrough
 
 1. **HysHys Overview & Traffic (`http://localhost:6110`):** show the incoming requests logged as **Relay** with the rule set applied and the masked value counts.
-2. **Nordveil Records (`http://localhost:6100` → APIs → `sales-data`):** open the incoming records table and click a record to show placeholders (`<EMAIL_1>`, `<PHONE_1>`, `<IBAN_1>`) instead of personal data.
+2. **Nordveil Records (`http://localhost:6100` → APIs → `sales-data-api`):** open the incoming records table and click a record to show placeholders (`<EMAIL_1>`, `<PHONE_1>`, `<IBAN_1>`) instead of personal data.
 3. **Reports & Dashboards:** build a report (e.g. sum of `amount` grouped by `office`, notice personal-data fields are not offered), export CSV, and place two saved reports on a dashboard with a 5 s refresh and a dashboard-wide date range override. Optionally sign in as a **Reporter** or **Viewer** to show role limits.
 4. **Anonymization check (`#/anon`, admin only):**
-   - Run a check on `sales-data` (and `ticket-data` to show **Partly anonymized** prose in `description`).
+   - Run the imported **Sales data** template on `sales-data-api` (or create a check on `ticket-data-api` to show **Partly anonymized** prose in `description`).
    - Walk through the 100% status bar, time chart, **Accepted tags** / **Unexpected tag type**, **Tags and rules**, and **Possible leaks**.
    - Expand the **Not anonymized** messages tab to inspect the stored raw record (admin only), save a result, and use **Compare** against a second saved run.
 5. **Data quality check (`#/dq`, admin only):**
-   - Open **New check** for `sales-data` (or click **Data quality** on the API page). Rules are suggested automatically from the schema and existing values.
-   - Run the check: tag-only values are counted as **Skipped** rather than failing string rules, and **Problems found** explains each failed rule (`min`, `duplicate`, etc.) in words.
+   - Run the imported **Sales data quality** template (or click **Data quality** on the API page to see rules suggested automatically from the schema and existing values).
+   - Tag-only values are counted as **Skipped** rather than failing string rules, and **Problems found** explains each failed rule (`min`, `duplicate`, etc.) in words.
    - Save a template and compare saved runs just like in the anonymization check.
 
 ## 5. Updating and stopping
