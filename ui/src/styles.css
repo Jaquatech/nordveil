@@ -186,6 +186,19 @@ select.bucket-select{width:auto;min-width:6.5rem;padding:.25rem .6rem;font-size:
 .donut-val{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .donut-pct{color:var(--slate);font-size:.84rem;font-variant-numeric:tabular-nums;min-width:3.2rem;text-align:right}
 
+/* Incoming records feed tile */
+.feed-list{list-style:none;display:grid;transition:opacity .15s}
+.feed-list.reloading{opacity:.55}
+.feed-row{display:flex;flex-wrap:wrap;gap:.4rem .65rem;align-items:center;padding:.55rem 0;border-top:1px solid var(--line);font-size:.9rem}
+.feed-row:first-child{border-top:0;padding-top:.1rem}
+.feed-api{font-weight:650;color:var(--ink);white-space:nowrap}
+.feed-api a{color:var(--ink);text-decoration:none}
+.feed-api a:hover{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+.feed-summary{color:var(--slate);flex:1 1 120px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed-tags{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.feed-tag{color:#0f6b46;background:#dcf5ea;border-radius:6px;padding:.1rem .45rem;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;font-weight:600;white-space:nowrap}
+.feed-time{font-size:.8rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+
 /* Check: a checkbox with its label on one line (Apply to all reports) */
 .check{display:flex;align-items:center;gap:.5rem;margin:.4rem 0}
 .check input{width:auto}

@@ -69,6 +69,7 @@ func (s *Server) apiRoutes() []apiRoute {
 		{"POST /api/reports/{id}/run", everyRole, s.runSaved},
 		{"GET /api/dashboards", everyRole, s.listDashboards},
 		{"POST /api/dashboards", builderRoles, s.createDashboard},
+		{"POST /api/dashboards/feed", everyRole, s.dashboardFeed},
 		{"GET /api/dashboards/{id}", everyRole, s.getDashboard},
 		{"PUT /api/dashboards/{id}", builderRoles, s.updateDashboard},
 		{"DELETE /api/dashboards/{id}", builderRoles, s.deleteDashboard},

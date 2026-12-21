@@ -175,10 +175,19 @@ func planImport(pkg configPackage, have configState, now time.Time) (*configPlan
 		}
 		before := len(d.Definition.Tiles)
 		d.Definition.Tiles = slices.DeleteFunc(slices.Clone(d.Definition.Tiles),
-			func(t tile) bool { return !available[t.ReportID] })
+			func(t tile) bool {
+				if t.isFeed() {
+					if t.API == "" {
+						return false
+					}
+					_, ok := released[t.API]
+					return !ok
+				}
+				return !available[t.ReportID]
+			})
 		note := ""
 		if left := before - len(d.Definition.Tiles); left > 0 {
-			note = fmt.Sprintf("%d tile(s) left out: report not imported", left)
+			note = fmt.Sprintf("%d tile(s) left out: report or API not imported", left)
 		}
 		p.dashboards = append(p.dashboards, d)
 		p.note("Dashboard", d.Name, "", "add", note)
@@ -418,7 +427,9 @@ func (s *Server) applyImport(ctx context.Context, tx pgx.Tx, p *configPlan) erro
 	}
 	for _, d := range p.dashboards {
 		for i := range d.Definition.Tiles {
-			d.Definition.Tiles[i].ReportID = p.reportIDs[d.Definition.Tiles[i].ReportID]
+			if !d.Definition.Tiles[i].isFeed() {
+				d.Definition.Tiles[i].ReportID = p.reportIDs[d.Definition.Tiles[i].ReportID]
+			}
 		}
 		definition, err := json.Marshal(d.Definition)
 		if err != nil {

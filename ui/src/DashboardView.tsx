@@ -3,6 +3,7 @@ import { api, errorText, type Api, type SavedDashboard, type SavedReport } from 
 import { ErrorText, go } from "./common";
 import { choiceFromRange, choiceRange, REFRESH_OPTIONS, type RangeChoice } from "./dashboardModel";
 import { DashboardTile } from "./DashboardTile";
+import { FeedTile } from "./FeedTile";
 import { formatClock } from "./format";
 import { RangePicker } from "./RangePicker";
 import { canBuild, useSession } from "./session";
@@ -141,21 +142,35 @@ export function DashboardView({ id }: { id: number }) {
         </section>
       )}
       <div className="dash-grid">
-        {tiles.map((t, i) => (
-          <DashboardTile
-            key={`${t.reportId}-${i}`}
-            index={i}
-            report={reports.find((r) => r.id === t.reportId)}
-            width={t.width}
-            accent={t.accent}
-            apis={apis}
-            range={range}
-            override={override}
-            everyMs={everyMs}
-            reloadTick={reloadTick}
-            onUpdated={onUpdated}
-          />
-        ))}
+        {tiles.map((t, i) =>
+          t.kind === "feed" ? (
+            <FeedTile
+              key={`feed-${t.api ?? "all"}-${i}`}
+              apiSlug={t.api}
+              apis={apis}
+              width={t.width}
+              range={range}
+              override={override}
+              everyMs={everyMs}
+              reloadTick={reloadTick}
+              onUpdated={onUpdated}
+            />
+          ) : (
+            <DashboardTile
+              key={`${t.reportId}-${i}`}
+              index={i}
+              report={reports.find((r) => r.id === t.reportId)}
+              width={t.width}
+              accent={t.accent}
+              apis={apis}
+              range={range}
+              override={override}
+              everyMs={everyMs}
+              reloadTick={reloadTick}
+              onUpdated={onUpdated}
+            />
+          ),
+        )}
       </div>
     </div>
   );

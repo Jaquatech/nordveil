@@ -23,6 +23,12 @@ func TestCheckDashboardDef(t *testing.T) {
 			{ReportID: 4, Width: "quarter", Accent: "aurora"},
 		}}, false},
 		{"valid description", dashboardDef{Description: "Live sales overview", RefreshSeconds: 0, Tiles: []tile{half}}, false},
+		{"feed tile all apis", dashboardDef{RefreshSeconds: 30, Tiles: []tile{{Kind: "feed", Width: "half"}}}, false},
+		{"feed tile one api", dashboardDef{RefreshSeconds: 30, Tiles: []tile{{Kind: "feed", API: "sales-data", Width: "half"}}}, false},
+		{"feed tile with reportId", dashboardDef{RefreshSeconds: 0, Tiles: []tile{{Kind: "feed", ReportID: 1, Width: "half"}}}, true},
+		{"feed tile bad slug", dashboardDef{RefreshSeconds: 0, Tiles: []tile{{Kind: "feed", API: "Bad Slug!", Width: "half"}}}, true},
+		{"report tile with api", dashboardDef{RefreshSeconds: 0, Tiles: []tile{{Kind: "report", ReportID: 1, API: "sales-data", Width: "half"}}}, true},
+		{"unknown tile kind", dashboardDef{RefreshSeconds: 0, Tiles: []tile{{Kind: "chart", ReportID: 1, Width: "half"}}}, true},
 		{"description too long", dashboardDef{Description: strings.Repeat("a", 201), RefreshSeconds: 0, Tiles: []tile{half}}, true},
 		{"invalid accent", dashboardDef{RefreshSeconds: 0, Tiles: []tile{{ReportID: 1, Width: "quarter", Accent: "pink"}}}, true},
 		{"refresh off", dashboardDef{RefreshSeconds: 0, Tiles: []tile{half}}, false},
@@ -50,7 +56,7 @@ func repeatTile(t tile, n int) []tile {
 }
 
 func TestCheckTileReports(t *testing.T) {
-	tiles := []tile{{ReportID: 1, Width: "half"}, {ReportID: 7, Width: "full"}}
+	tiles := []tile{{ReportID: 1, Width: "half"}, {Kind: "feed", Width: "half"}, {ReportID: 7, Width: "full"}}
 	if err := checkTileReports(tiles, []int64{1, 7, 9}); err != nil {
 		t.Fatalf("existing reports refused: %v", err)
 	}

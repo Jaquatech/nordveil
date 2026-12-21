@@ -570,7 +570,8 @@
           { "reportId": 5, "width": "two-thirds" },
           { "reportId": 6, "width": "third" },
           { "reportId": 7, "width": "half" },
-          { "reportId": 8, "width": "half" }
+          { "kind": "feed", "width": "half" },
+          { "reportId": 8, "width": "full" }
         ]
       }
     }

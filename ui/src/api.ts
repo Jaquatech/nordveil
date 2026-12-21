@@ -169,6 +169,10 @@ export const api = {
     request<SavedDashboard>("POST", "/api/dashboards", { name, definition }),
   updateDashboard: (id: number, name: string, definition: DashboardDef) =>
     request<SavedDashboard>("PUT", `/api/dashboards/${id}`, { name, definition }),
+  dashboardFeed: (
+    body: { api?: string; tz?: string; range?: DashboardRange | null; limit?: number },
+    signal?: AbortSignal,
+  ) => request<FeedResult>("POST", "/api/dashboards/feed", body, signal),
   deleteDashboard: (id: number) => request<void>("DELETE", `/api/dashboards/${id}`),
   // The anonymization check (admin only). Everything returns counts, except anonRecords: it returns stored messages.
   runAnon: (body: AnonDef | AnonTemplateRun, signal?: AbortSignal) =>
@@ -479,14 +483,35 @@ export interface DqRecord {
   data: unknown;
 }
 
-// Dashboards. The shapes follow core/dashboards.go.
+// Dashboards. The shapes follow core/dashboards.go and core/feed.go.
 export type TileWidth = "quarter" | "third" | "half" | "two-thirds" | "full";
 export type TileAccent = "blue" | "green" | "violet" | "aurora";
+export type TileKind = "report" | "feed";
 
 export interface DashboardTile {
-  reportId: number;
+  kind?: TileKind; // undefined or "report" = saved report; "feed" = live incoming records
+  reportId?: number;
+  api?: string; // optional API slug for "feed" ("" or undefined = all released APIs)
   width: TileWidth;
   accent?: TileAccent;
+}
+
+export interface FeedField {
+  name: string;
+  value: string;
+}
+
+export interface FeedItem {
+  api: string;
+  apiName: string;
+  receivedAt: string;
+  summary: FeedField[];
+  tags: string[];
+}
+
+export interface FeedResult {
+  items: FeedItem[];
+  ranAt: string;
 }
 
 // DashboardRange is the saved date range of a dashboard: last (relative, counted from each run) or from and/or to

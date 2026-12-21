@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   api,
   errorText,
+  type Api,
   type DashboardDef,
   type DashboardTile,
   type SavedDashboard,
@@ -34,9 +35,11 @@ interface Draft {
 // DashboardEditor sets the name, subtitle, refresh interval, default range and tiles of one dashboard.
 export function DashboardEditor({ id }: { id: number | null }) {
   const [reports, setReports] = useState<SavedReport[] | null>(null);
+  const [apis, setApis] = useState<Api[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState("");
   const [addId, setAddId] = useState<number | null>(null);
+  const [feedApi, setFeedApi] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -45,10 +48,11 @@ export function DashboardEditor({ id }: { id: number | null }) {
   useEffect(() => {
     let current = true;
     const existing: Promise<SavedDashboard | null> = id === null ? Promise.resolve(null) : api.getDashboard(id);
-    Promise.all([api.listReports(), existing]).then(
-      ([list, dash]) => {
+    Promise.all([api.listReports(), api.listApis(), existing]).then(
+      ([list, apiList, dash]) => {
         if (!current) return;
         setReports(list);
+        setApis(apiList.filter((a) => a.releasedFields !== null));
         setAddId(list[0]?.id ?? null);
         setDraft(
           dash === null
@@ -105,6 +109,14 @@ export function DashboardEditor({ id }: { id: number | null }) {
     if (!chosen || full) return;
     const defaultWidth: TileWidth = chosen.definition.chart === "number" ? "quarter" : "half";
     change((d) => ({ ...d, tiles: [...d.tiles, { reportId: chosen.id, width: defaultWidth }] }));
+  }
+
+  function addFeedTile() {
+    if (full) return;
+    const tile: DashboardTile = feedApi
+      ? { kind: "feed", api: feedApi, width: "half" }
+      : { kind: "feed", width: "half" };
+    change((d) => ({ ...d, tiles: [...d.tiles, tile] }));
   }
 
   function moveTile(i: number, by: number) {
@@ -232,11 +244,17 @@ export function DashboardEditor({ id }: { id: number | null }) {
           <span>Tiles</span>
           {draft.tiles.length === 0 && <p className="hint">No tiles yet. Add a saved report below.</p>}
           {draft.tiles.map((t, i) => {
-            const report = reports.find((r) => r.id === t.reportId);
-            const isNumber = report?.definition.chart === "number";
+            const isFeed = t.kind === "feed";
+            const report = isFeed ? undefined : reports.find((r) => r.id === t.reportId);
+            const isNumber = !isFeed && report?.definition.chart === "number";
+            const label = isFeed
+              ? `Incoming records (${t.api ? (apis.find((a) => a.slug === t.api)?.name ?? t.api) : "All released APIs"})`
+              : report
+                ? report.name
+                : "This report no longer exists";
             return (
-              <div className="filter-row" key={`${t.reportId}-${i}`}>
-                <span className="tile-name">{report ? report.name : "This report no longer exists"}</span>
+              <div className="filter-row" key={`${t.kind ?? "report"}-${t.reportId ?? t.api ?? "all"}-${i}`}>
+                <span className="tile-name">{label}</span>
                 <select
                   aria-label={`Width of tile ${i + 1}`}
                   value={t.width}
@@ -297,6 +315,22 @@ export function DashboardEditor({ id }: { id: number | null }) {
           </label>
           <button className="btn quiet" disabled={busy || !chosen || full} onClick={addTile}>
             Add
+          </button>
+        </div>
+        <div className="row">
+          <label className="field">
+            <span>Incoming records feed</span>
+            <select value={feedApi} onChange={(e) => setFeedApi(e.target.value)}>
+              <option value="">All released APIs</option>
+              {apis.map((a) => (
+                <option key={a.slug} value={a.slug}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button className="btn quiet" disabled={busy || full} onClick={addFeedTile}>
+            Add incoming feed
           </button>
         </div>
         {reports.length === 0 && (

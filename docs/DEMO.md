@@ -96,7 +96,7 @@ docker compose up -d --build
 - **HysHys:** open http://localhost:6110 and create its first admin user.
 
 ### Optional: import the demo configuration (or an existing setup)
-- **Nordveil (fastest):** open **Settings > Import configuration** and import **[docs/demo-config.json](demo-config.json)**. It adds all three demo APIs already released (`sales-data-api`, `ticket-data-api`, `mobile-connection-data-api`), 8 starter reports, the full-width **Overview** sales dashboard (4 KPI cards, area trend chart, office bar chart, channel donut chart, and product bar chart), plus the **Sales data** anonymization template and **Sales data quality** data quality template in one step. Then only create a client token for each API.
+- **Nordveil (fastest):** open **Settings > Import configuration** and import **[docs/demo-config.json](demo-config.json)**. It adds all three demo APIs already released (`sales-data-api`, `ticket-data-api`, `mobile-connection-data-api`), 8 starter reports, the full-width **Overview** sales dashboard (4 KPI cards, area trend chart, office bar chart, channel donut chart, live **Incoming records** `<TAG_N>` feed, and product bar chart), plus the **Sales data** anonymization template and **Sales data quality** data quality template in one step. Then only create a client token for each API.
 - **Between machines:** on the source machine use **Settings > Export configuration**; on the new machine use **Settings > Import configuration**. This adds missing APIs, reports, dashboards, and check templates. Users, client tokens, saved results, and received records are not exported — create new client tokens afterwards.
 - **HysHys:** use **Settings** export/import to copy rules, rule sets, and relay routes in the same way.
 

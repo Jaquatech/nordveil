@@ -17,7 +17,7 @@ func testPackage() configPackage {
 		Reports: []configReport{{ID: 7, Name: "Count", API: "sales",
 			Definition: json.RawMessage(`{"api":"sales","tz":"UTC","measure":{"op":"count"},"chart":"bar"}`)}},
 		Dashboards: []configDashboard{{Name: "Main", Definition: dashboardDef{
-			Tiles: []tile{{ReportID: 7, Width: "half"}, {ReportID: 99, Width: "full"}}}}},
+			Tiles: []tile{{ReportID: 7, Width: "half"}, {Kind: "feed", Width: "half"}, {ReportID: 99, Width: "full"}}}}},
 	}
 }
 
@@ -37,8 +37,8 @@ func TestPlanImportIntoEmptyEnvironment(t *testing.T) {
 	if got := actions(p); got != "API:add Report:add Dashboard:add" {
 		t.Fatalf("actions %q: %+v", got, p.items)
 	}
-	if tiles := p.dashboards[0].Definition.Tiles; len(tiles) != 1 || tiles[0].ReportID != 7 {
-		t.Errorf("a tile without its report must be left out: %+v", tiles)
+	if tiles := p.dashboards[0].Definition.Tiles; len(tiles) != 2 || tiles[0].ReportID != 7 || !tiles[1].isFeed() {
+		t.Errorf("expected report 7 and feed tile kept, missing report left out: %+v", tiles)
 	}
 }
 

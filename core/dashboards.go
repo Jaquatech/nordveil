@@ -73,12 +73,17 @@ func checkDashboardRange(rg *dashboardRange) error {
 	return nil
 }
 
-// tile is one saved report on a dashboard. A tile keeps the report's id even after the report is deleted.
+// tile is one item on a dashboard: a saved report (kind "" or "report") or a live incoming records feed ("feed").
+// A report tile keeps the report's id even after the report is deleted.
 type tile struct {
-	ReportID int64  `json:"reportId"`
+	Kind     string `json:"kind,omitempty"`
+	ReportID int64  `json:"reportId,omitempty"`
+	API      string `json:"api,omitempty"`
 	Width    string `json:"width"`
 	Accent   string `json:"accent,omitempty"`
 }
+
+func (t tile) isFeed() bool { return t.Kind == "feed" }
 
 // savedDashboard is a dashboard kept under a name.
 type savedDashboard struct {
@@ -119,6 +124,19 @@ func checkDashboardDef(def dashboardDef) error {
 		return badReport("a dashboard holds at most %d tiles", maxTiles)
 	}
 	for i, t := range def.Tiles {
+		if t.Kind != "" && t.Kind != "report" && t.Kind != "feed" {
+			return badReport("tile %d kind must be report or feed", i+1)
+		}
+		if t.isFeed() {
+			if t.ReportID != 0 {
+				return badReport("tile %d: feed tile takes no reportId", i+1)
+			}
+			if t.API != "" && !slugPattern.MatchString(t.API) {
+				return badReport("tile %d: invalid api slug", i+1)
+			}
+		} else if t.API != "" {
+			return badReport("tile %d: report tile takes no api", i+1)
+		}
 		if !slices.Contains(tileWidths, t.Width) {
 			return badReport("tile %d width must be quarter, third, half, two-thirds or full", i+1)
 		}
@@ -129,9 +147,12 @@ func checkDashboardDef(def dashboardDef) error {
 	return nil
 }
 
-// checkTileReports checks that every tile names one of the existing reports.
+// checkTileReports checks that every report tile names one of the existing reports. Feed tiles are skipped.
 func checkTileReports(tiles []tile, existing []int64) error {
 	for i, t := range tiles {
+		if t.isFeed() {
+			continue
+		}
 		if !slices.Contains(existing, t.ReportID) {
 			return badReport("tile %d: report %d does not exist", i+1, t.ReportID)
 		}
@@ -173,21 +194,49 @@ func (s *Server) checkDashboardBody(w http.ResponseWriter, r *http.Request) (das
 	return in, definition, true
 }
 
-// checkReportsExist looks up the reports that the tiles name.
+// checkReportsExist looks up the reports that report tiles name, and any API slugs that feed tiles name.
 func (s *Server) checkReportsExist(r *http.Request, tiles []tile) error {
 	ids := make([]int64, 0, len(tiles))
+	slugs := make([]string, 0)
 	for _, t := range tiles {
+		if t.isFeed() {
+			if t.API != "" {
+				slugs = append(slugs, t.API)
+			}
+			continue
+		}
 		ids = append(ids, t.ReportID)
 	}
-	rows, err := s.db.Query(r.Context(), `SELECT id FROM reports WHERE id = ANY($1)`, ids)
-	if err != nil {
+	var existing []int64
+	if len(ids) > 0 {
+		rows, err := s.db.Query(r.Context(), `SELECT id FROM reports WHERE id = ANY($1)`, ids)
+		if err != nil {
+			return err
+		}
+		existing, err = pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			return err
+		}
+	}
+	if err := checkTileReports(tiles, existing); err != nil {
 		return err
 	}
-	existing, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-	if err != nil {
-		return err
+	if len(slugs) > 0 {
+		rows, err := s.db.Query(r.Context(), `SELECT slug FROM apis WHERE slug = ANY($1)`, slugs)
+		if err != nil {
+			return err
+		}
+		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		for i, t := range tiles {
+			if t.isFeed() && t.API != "" && !slices.Contains(found, t.API) {
+				return badReport("tile %d: api %q does not exist", i+1, t.API)
+			}
+		}
 	}
-	return checkTileReports(tiles, existing)
+	return nil
 }
 
 func (s *Server) listDashboards(w http.ResponseWriter, r *http.Request) {
