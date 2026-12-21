@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Jaquatech/nordveil/internal/web"
 	"github.com/jackc/pgx/v5"
@@ -17,9 +19,15 @@ const maxTiles = 24
 // refreshOptions are the refresh intervals a dashboard may use, in seconds. 0 is off.
 var refreshOptions = []int{0, 5, 30, 60, 300}
 
+var (
+	tileWidths  = []string{"quarter", "third", "half", "two-thirds", "full"}
+	tileAccents = []string{"", "blue", "green", "violet", "aurora"}
+)
+
 // dashboardDef is what a dashboard shows: how often its tiles reload, its saved date range and the tiles in order.
 // Override applies the range to every report, not only the reports that follow the dashboard.
 type dashboardDef struct {
+	Description    string          `json:"description,omitempty"`
 	RefreshSeconds int             `json:"refreshSeconds"`
 	Range          *dashboardRange `json:"range"`
 	Override       bool            `json:"override"`
@@ -69,6 +77,7 @@ func checkDashboardRange(rg *dashboardRange) error {
 type tile struct {
 	ReportID int64  `json:"reportId"`
 	Width    string `json:"width"`
+	Accent   string `json:"accent,omitempty"`
 }
 
 // savedDashboard is a dashboard kept under a name.
@@ -95,8 +104,11 @@ func scanDashboard(row pgx.Row) (savedDashboard, error) {
 	return d, err
 }
 
-// checkDashboardDef checks the shape of a definition: refresh interval, tile count and tile widths.
+// checkDashboardDef checks the shape of a definition: description, refresh interval, tile count, widths and accents.
 func checkDashboardDef(def dashboardDef) error {
+	if utf8.RuneCountInString(def.Description) > 200 || strings.ContainsRune(def.Description, 0) {
+		return badReport("description must be at most 200 characters")
+	}
 	if !slices.Contains(refreshOptions, def.RefreshSeconds) {
 		return badReport("refreshSeconds must be 0, 5, 30, 60 or 300")
 	}
@@ -107,8 +119,11 @@ func checkDashboardDef(def dashboardDef) error {
 		return badReport("a dashboard holds at most %d tiles", maxTiles)
 	}
 	for i, t := range def.Tiles {
-		if t.Width != "half" && t.Width != "full" {
-			return badReport("tile %d width must be half or full", i+1)
+		if !slices.Contains(tileWidths, t.Width) {
+			return badReport("tile %d width must be quarter, third, half, two-thirds or full", i+1)
+		}
+		if !slices.Contains(tileAccents, t.Accent) {
+			return badReport("tile %d accent must be blue, green, violet or aurora", i+1)
 		}
 	}
 	return nil
@@ -138,6 +153,7 @@ func (s *Server) checkDashboardBody(w http.ResponseWriter, r *http.Request) (das
 		return in, nil, false
 	}
 	in.Name = name
+	in.Definition.Description = strings.TrimSpace(in.Definition.Description)
 	if in.Definition.Tiles == nil {
 		in.Definition.Tiles = []tile{}
 	}

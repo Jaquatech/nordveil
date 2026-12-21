@@ -88,7 +88,7 @@ func TestDemoConfigPackage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "API:add API:add API:add Anonymization template:add Data quality template:add"
+	want := "API:add API:add API:add Report:add Report:add Report:add Report:add Report:add Report:add Report:add Report:add Dashboard:add Anonymization template:add Data quality template:add"
 	if got := actions(p); got != want {
 		t.Fatalf("actions %q, want %q: %+v", got, want, p.items)
 	}

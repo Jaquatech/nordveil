@@ -6,6 +6,7 @@ import {
   type DashboardTile,
   type SavedDashboard,
   type SavedReport,
+  type TileAccent,
   type TileWidth,
 } from "./api";
 import { ErrorText, go } from "./common";
@@ -14,6 +15,8 @@ import {
   choiceRange,
   MAX_TILES,
   REFRESH_OPTIONS,
+  TILE_ACCENTS,
+  TILE_WIDTHS,
   type RangeChoice,
 } from "./dashboardModel";
 import { RangePicker } from "./RangePicker";
@@ -21,13 +24,14 @@ import { RangePicker } from "./RangePicker";
 // The dashboard as it is being edited. Nothing is saved until "Save dashboard".
 interface Draft {
   name: string;
+  description: string;
   refreshSeconds: number;
   range: RangeChoice; // the saved default range; opening the dashboard starts from it
   override: boolean; // apply the range to every report, not only the reports that follow it
   tiles: DashboardTile[];
 }
 
-// DashboardEditor sets the name, the refresh interval and the tiles of one dashboard. id is null for a new one.
+// DashboardEditor sets the name, subtitle, refresh interval, default range and tiles of one dashboard.
 export function DashboardEditor({ id }: { id: number | null }) {
   const [reports, setReports] = useState<SavedReport[] | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -48,9 +52,10 @@ export function DashboardEditor({ id }: { id: number | null }) {
         setAddId(list[0]?.id ?? null);
         setDraft(
           dash === null
-            ? { name: "", refreshSeconds: 30, range: { kind: "all" }, override: false, tiles: [] }
+            ? { name: "", description: "", refreshSeconds: 30, range: { kind: "all" }, override: false, tiles: [] }
             : {
                 name: dash.name,
+                description: dash.definition.description ?? "",
                 refreshSeconds: dash.definition.refreshSeconds,
                 range: choiceFromRange(dash.definition.range ?? null),
                 override: dash.definition.override ?? false,
@@ -69,7 +74,7 @@ export function DashboardEditor({ id }: { id: number | null }) {
 
   if (loadError) {
     return (
-      <>
+      <div className="dash-page">
         <header className="page-head">
           <div>
             <h1>Dashboard</h1>
@@ -79,7 +84,7 @@ export function DashboardEditor({ id }: { id: number | null }) {
         <p>
           <a className="btn quiet small" href="#/dashboards">Back to dashboards</a>
         </p>
-      </>
+      </div>
     );
   }
   if (reports === null || draft === null) return <p className="hint">Loading…</p>;
@@ -88,6 +93,7 @@ export function DashboardEditor({ id }: { id: number | null }) {
   const chosen = reports.find((r) => r.id === addId);
   const full = draft.tiles.length >= MAX_TILES;
   const definition: DashboardDef = {
+    ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
     refreshSeconds: draft.refreshSeconds,
     range: choiceRange(draft.range),
     override: draft.override,
@@ -97,7 +103,8 @@ export function DashboardEditor({ id }: { id: number | null }) {
 
   function addTile() {
     if (!chosen || full) return;
-    change((d) => ({ ...d, tiles: [...d.tiles, { reportId: chosen.id, width: "half" }] }));
+    const defaultWidth: TileWidth = chosen.definition.chart === "number" ? "quarter" : "half";
+    change((d) => ({ ...d, tiles: [...d.tiles, { reportId: chosen.id, width: defaultWidth }] }));
   }
 
   function moveTile(i: number, by: number) {
@@ -110,6 +117,20 @@ export function DashboardEditor({ id }: { id: number | null }) {
 
   function setWidth(i: number, width: TileWidth) {
     change((d) => ({ ...d, tiles: d.tiles.map((t, j) => (j === i ? { ...t, width } : t)) }));
+  }
+
+  function setAccent(i: number, accent: string) {
+    change((d) => ({
+      ...d,
+      tiles: d.tiles.map((t, j) => {
+        if (j !== i) return t;
+        if (!accent) {
+          const { accent: _dropped, ...rest } = t;
+          return rest;
+        }
+        return { ...t, accent: accent as TileAccent };
+      }),
+    }));
   }
 
   function removeTile(i: number) {
@@ -151,18 +172,36 @@ export function DashboardEditor({ id }: { id: number | null }) {
   }
 
   return (
-    <>
+    <div className="dash-page">
       <header className="page-head">
         <div>
           <h1>{id === null ? "New dashboard" : name || "Dashboard"}</h1>
         </div>
+        {id !== null && (
+          <div className="actions">
+            <a className="btn quiet" href={`#/dashboards/${id}`}>
+              View dashboard
+            </a>
+          </div>
+        )}
       </header>
       <ErrorText message={error} />
       <section className="panel">
-        <label className="field">
-          <span>Dashboard name</span>
-          <input value={draft.name} maxLength={100} onChange={(e) => change((d) => ({ ...d, name: e.target.value }))} />
-        </label>
+        <div className="row">
+          <label className="field">
+            <span>Dashboard name</span>
+            <input value={draft.name} maxLength={100} onChange={(e) => change((d) => ({ ...d, name: e.target.value }))} />
+          </label>
+          <label className="field">
+            <span>Subtitle (optional)</span>
+            <input
+              value={draft.description}
+              maxLength={200}
+              placeholder="e.g. Live sales overview and key metrics"
+              onChange={(e) => change((d) => ({ ...d, description: e.target.value }))}
+            />
+          </label>
+        </div>
 
         <label className="field">
           <span>Update every</span>
@@ -194,6 +233,7 @@ export function DashboardEditor({ id }: { id: number | null }) {
           {draft.tiles.length === 0 && <p className="hint">No tiles yet. Add a saved report below.</p>}
           {draft.tiles.map((t, i) => {
             const report = reports.find((r) => r.id === t.reportId);
+            const isNumber = report?.definition.chart === "number";
             return (
               <div className="filter-row" key={`${t.reportId}-${i}`}>
                 <span className="tile-name">{report ? report.name : "This report no longer exists"}</span>
@@ -202,9 +242,26 @@ export function DashboardEditor({ id }: { id: number | null }) {
                   value={t.width}
                   onChange={(e) => setWidth(i, e.target.value as TileWidth)}
                 >
-                  <option value="half">Half width</option>
-                  <option value="full">Full width</option>
+                  {TILE_WIDTHS.map((w) => (
+                    <option key={w.value} value={w.value}>
+                      {w.label}
+                    </option>
+                  ))}
                 </select>
+                {isNumber && (
+                  <select
+                    aria-label={`Accent color of tile ${i + 1}`}
+                    value={t.accent ?? ""}
+                    onChange={(e) => setAccent(i, e.target.value)}
+                  >
+                    <option value="">Auto accent</option>
+                    {TILE_ACCENTS.map((a) => (
+                      <option key={a.value} value={a.value}>
+                        {a.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button className="btn quiet small" disabled={busy || i === 0} onClick={() => moveTile(i, -1)}>
                   Move up
                 </button>
@@ -272,6 +329,6 @@ export function DashboardEditor({ id }: { id: number | null }) {
           )}
         </div>
       </section>
-    </>
+    </div>
   );
 }

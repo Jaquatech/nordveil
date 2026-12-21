@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -15,6 +16,15 @@ func TestCheckDashboardDef(t *testing.T) {
 		wantErr bool
 	}{
 		{"valid", dashboardDef{RefreshSeconds: 30, Tiles: []tile{half, {ReportID: 2, Width: "full"}}}, false},
+		{"quarter third two-thirds", dashboardDef{RefreshSeconds: 30, Tiles: []tile{
+			{ReportID: 1, Width: "quarter", Accent: "blue"},
+			{ReportID: 2, Width: "third", Accent: "green"},
+			{ReportID: 3, Width: "two-thirds", Accent: "violet"},
+			{ReportID: 4, Width: "quarter", Accent: "aurora"},
+		}}, false},
+		{"valid description", dashboardDef{Description: "Live sales overview", RefreshSeconds: 0, Tiles: []tile{half}}, false},
+		{"description too long", dashboardDef{Description: strings.Repeat("a", 201), RefreshSeconds: 0, Tiles: []tile{half}}, true},
+		{"invalid accent", dashboardDef{RefreshSeconds: 0, Tiles: []tile{{ReportID: 1, Width: "quarter", Accent: "pink"}}}, true},
 		{"refresh off", dashboardDef{RefreshSeconds: 0, Tiles: []tile{half}}, false},
 		{"no tiles", dashboardDef{RefreshSeconds: 5}, false},
 		{"refresh 10", dashboardDef{RefreshSeconds: 10, Tiles: []tile{half}}, true},

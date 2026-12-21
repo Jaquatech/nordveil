@@ -108,14 +108,17 @@ export function changeFilterField(row: FilterRow, field: Field | undefined): Fil
 export function chartOptions(timeGroup: boolean): { value: ChartKind; label: string }[] {
   const bar = { value: "bar" as const, label: "Bar" };
   const line = { value: "line" as const, label: "Line" };
+  const donut = { value: "donut" as const, label: "Donut" };
   const table = { value: "table" as const, label: "Table" };
   const number = { value: "number" as const, label: "Number" };
-  return timeGroup ? [bar, line, table, number] : [bar, table, number];
+  return timeGroup ? [bar, line, table, number] : [bar, donut, table, number];
 }
 
-// chartFor keeps the chart valid for the grouping: a line needs a time grouping.
+// chartFor keeps the chart valid for the grouping: a line needs a time grouping, a donut needs a category grouping.
 function chartFor(chart: ChartKind, timeGroup: boolean): ChartKind {
-  return chart === "line" && !timeGroup ? "bar" : chart;
+  if (chart === "line" && !timeGroup) return "bar";
+  if (chart === "donut" && timeGroup) return "bar";
+  return chart;
 }
 
 // effectiveChart is the chart the form shows and sends.

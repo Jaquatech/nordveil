@@ -276,10 +276,11 @@ func (s *Server) runReport(w http.ResponseWriter, r *http.Request) {
 	web.JSON(w, http.StatusOK, res)
 }
 
-// runBody is what a saved report run may change: tz and range, which replace the saved ones. Other fields are ignored.
+// runBody is what a saved report run may change: tz, range and bucket, which replace the saved ones. Other fields are ignored.
 type runBody struct {
-	TZ    *string         `json:"tz"`
-	Range json.RawMessage `json:"range"` // absent keeps the saved range; null removes it
+	TZ     *string         `json:"tz"`
+	Range  json.RawMessage `json:"range"`  // absent keeps the saved range; null removes it
+	Bucket *string         `json:"bucket"` // optional: replaces groupBy.bucket on a time-grouped report
 }
 
 // applyRun returns the saved definition with the run body's tz and range. An empty body changes nothing.
@@ -301,6 +302,14 @@ func applyRun(def reportDef, body io.Reader) (reportDef, error) {
 			return def, badReport("range: a run cannot follow; send the concrete range")
 		}
 		def.Range = rg
+	}
+	if in.Bucket != nil {
+		if def.GroupBy == nil || def.GroupBy.Bucket == "" {
+			return def, badReport("bucket: report is not grouped by time")
+		}
+		gb := *def.GroupBy
+		gb.Bucket = *in.Bucket
+		def.GroupBy = &gb
 	}
 	return def, nil
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import type { ChartItem } from "./chartData";
 import { columnPath, linear, niceScale } from "./chartData";
 import { ChartTip, recordsText, useWidth, type Tip } from "./ChartParts";
@@ -14,6 +14,7 @@ const LABEL_WIDTH = 76; // room for one x label, so labels never overlap
 export function TimeChart({ items, kind, title }: { items: ChartItem[]; kind: "column" | "line"; title: string }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip | null>(null);
+  const gradId = useId();
   const values = items.flatMap((i) => (i.value === null ? [] : [i.value]));
   const scale = niceScale(Math.min(...values, 0), Math.max(...values, 0), 4);
 
@@ -25,22 +26,46 @@ export function TimeChart({ items, kind, title }: { items: ChartItem[]; kind: "c
   const columnWidth = Math.min(band * 0.6, 40);
   const stride = Math.max(1, Math.ceil(LABEL_WIDTH / band));
 
-  // The line is one path per run of values; a gap starts a new run.
+  // The line and area are built per contiguous run of values; a gap breaks both.
+  const base = y(0);
   let line = "";
+  let area = "";
+  let runStartX = 0;
+  let lastX = 0;
   let pen = false;
   items.forEach((item, i) => {
     if (item.value === null) {
+      if (pen) area += `L${lastX},${base} L${runStartX},${base} Z `;
       pen = false;
       return;
     }
-    line += `${pen ? "L" : "M"}${cx(i)},${y(item.value)} `;
+    const px = cx(i);
+    const py = y(item.value);
+    if (!pen) {
+      line += `M${px},${py} `;
+      area += `M${px},${py} `;
+      runStartX = px;
+    } else {
+      line += `L${px},${py} `;
+      area += `L${px},${py} `;
+    }
+    lastX = px;
     pen = true;
   });
+  if (pen) area += `L${lastX},${base} L${runStartX},${base} Z`;
 
   return (
     <div className="chart-wrap" ref={ref}>
       {width > 0 && items.length > 0 && (
         <svg className="chart" width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={title}>
+          {kind === "line" && area !== "" && (
+            <defs>
+              <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2563d9" stopOpacity="0.2" />
+                <stop offset="100%" stopColor="#2563d9" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+          )}
           {scale.ticks.map((t) => (
             <g key={t}>
               <line className="grid" x1={LEFT} x2={width - RIGHT} y1={y(t)} y2={y(t)} />
@@ -67,6 +92,7 @@ export function TimeChart({ items, kind, title }: { items: ChartItem[]; kind: "c
                 />
               ) : null,
             )}
+          {kind === "line" && area !== "" && <path d={area} fill={`url(#${gradId})`} />}
           {kind === "line" && line !== "" && <path className="line" d={line} />}
           {kind === "line" &&
             items.map((item, i) =>

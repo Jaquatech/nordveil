@@ -1,7 +1,7 @@
 import type { ReportResult } from "./api";
 import { ErrorText } from "./common";
 import { csvFileName, buildCsv, downloadCsv, type CsvGroup } from "./csv";
-import { decimalMark, formatClock } from "./format";
+import { decimalMark, formatClock, formatValue } from "./format";
 import { GroupChart, GroupTable, Headline, Notes, SampleTable, viewItems, type PreviewView } from "./ReportOutput";
 import { useReportRun } from "./useReportRun";
 
@@ -35,7 +35,7 @@ export function ReportPreview({
 
   const items = result ? viewItems(result, view) : [];
   const numberOnly = view.chart === "number";
-  const charted = !numberOnly && (view.chart === "bar" || view.chart === "line");
+  const charted = !numberOnly && (view.chart === "bar" || view.chart === "line" || view.chart === "donut");
   const canExport = result !== null && (result.rows.length > 0 || result.total.value !== null);
 
   function exportCsv() {
@@ -73,7 +73,15 @@ export function ReportPreview({
               <div className="panel-head">
                 <h2>{view.title}</h2>
               </div>
-              <GroupChart items={items} kind={view.chart === "line" ? "line" : "bar"} bucket={view.bucket} title={view.title} />
+              <GroupChart
+                items={items}
+                kind={view.chart === "line" ? "line" : view.chart === "donut" ? "donut" : "bar"}
+                bucket={view.bucket}
+                title={view.title}
+                totalText={formatValue(result.total.value, view.op, result.decimals)}
+                op={view.op}
+                decimals={result.decimals}
+              />
             </section>
           )}
 

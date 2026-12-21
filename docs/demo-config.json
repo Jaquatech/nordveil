@@ -440,8 +440,141 @@
       ]
     }
   ],
-  "reports": [],
-  "dashboards": [],
+  "reports": [
+    {
+      "id": 1,
+      "name": "Total sales",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "sum", "field": "amount" },
+        "groupBy": null,
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Orders",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "count", "field": "" },
+        "groupBy": null,
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Avg. order value",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "avg", "field": "amount" },
+        "groupBy": null,
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 4,
+      "name": "Units sold",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "sum", "field": "quantity" },
+        "groupBy": null,
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Sales over time",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "sum", "field": "amount" },
+        "groupBy": { "field": "order_date", "bucket": "day" },
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "line"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Sales by office",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "sum", "field": "amount" },
+        "groupBy": { "field": "office" },
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "bar"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Sales by channel",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "sum", "field": "amount" },
+        "groupBy": { "field": "channel" },
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "donut"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Sales by product",
+      "api": "sales-data-api",
+      "definition": {
+        "api": "sales-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": { "op": "sum", "field": "amount" },
+        "groupBy": { "field": "product" },
+        "filters": [],
+        "range": { "field": "order_date", "follow": true },
+        "chart": "bar"
+      }
+    }
+  ],
+  "dashboards": [
+    {
+      "name": "Overview",
+      "definition": {
+        "description": "Live sales overview and key metrics",
+        "refreshSeconds": 30,
+        "range": { "last": { "n": 30, "unit": "day" } },
+        "override": false,
+        "tiles": [
+          { "reportId": 1, "width": "quarter", "accent": "blue" },
+          { "reportId": 2, "width": "quarter", "accent": "green" },
+          { "reportId": 3, "width": "quarter", "accent": "violet" },
+          { "reportId": 4, "width": "quarter", "accent": "aurora" },
+          { "reportId": 5, "width": "two-thirds" },
+          { "reportId": 6, "width": "third" },
+          { "reportId": 7, "width": "half" },
+          { "reportId": 8, "width": "half" }
+        ]
+      }
+    }
+  ],
   "anonTemplates": [
     {
       "name": "Sales data",

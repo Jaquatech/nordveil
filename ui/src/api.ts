@@ -480,11 +480,13 @@ export interface DqRecord {
 }
 
 // Dashboards. The shapes follow core/dashboards.go.
-export type TileWidth = "half" | "full";
+export type TileWidth = "quarter" | "third" | "half" | "two-thirds" | "full";
+export type TileAccent = "blue" | "green" | "violet" | "aurora";
 
 export interface DashboardTile {
   reportId: number;
   width: TileWidth;
+  accent?: TileAccent;
 }
 
 // DashboardRange is the saved date range of a dashboard: last (relative, counted from each run) or from and/or to
@@ -496,6 +498,7 @@ export interface DashboardRange {
 }
 
 export interface DashboardDef {
+  description?: string;
   refreshSeconds: number; // 0 is off
   range: DashboardRange | null;
   override: boolean;
@@ -513,7 +516,7 @@ export interface SavedDashboard {
 export type MeasureOp = "count" | "sum" | "avg" | "min" | "max";
 export type Bucket = "day" | "week" | "month" | "year";
 export type FilterOp = "eq" | "ne" | "in" | "gte" | "lte";
-export type ChartKind = "bar" | "line" | "table" | "number";
+export type ChartKind = "bar" | "line" | "donut" | "table" | "number";
 
 export type RangeUnit = "minute" | "hour" | "day" | "week" | "month";
 
@@ -553,6 +556,7 @@ export interface SavedReport {
 export interface RunBody {
   tz?: string;
   range?: RangeDef | null;
+  bucket?: Bucket;
 }
 
 export interface ReportRow {

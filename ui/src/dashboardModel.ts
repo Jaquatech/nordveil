@@ -1,11 +1,30 @@
-import type { DashboardRange, LastRange, RangeUnit, ReportDef, RunBody } from "./api";
+import type { Bucket, DashboardRange, LastRange, RangeDef, RangeUnit, ReportDef, RunBody, TileAccent, TileWidth } from "./api";
 import { formatReceived } from "./format";
 import { MAX_LAST, RECEIVED, toLocalInput, toRFC3339 } from "./reportModel";
 
-// Pure rules for dashboards: refresh intervals, the date range and the tile limit. No React here.
+// Pure rules for dashboards: refresh intervals, widths, accents, the date range and the tile limit. No React here.
 
 // MAX_TILES is the most tiles a dashboard holds. core refuses more.
 export const MAX_TILES = 24;
+
+export const TILE_WIDTHS: { value: TileWidth; label: string }[] = [
+  { value: "quarter", label: "Quarter (1/4)" },
+  { value: "third", label: "Third (1/3)" },
+  { value: "half", label: "Half (1/2)" },
+  { value: "two-thirds", label: "Two thirds (2/3)" },
+  { value: "full", label: "Full width" },
+];
+
+export const TILE_ACCENTS: { value: TileAccent; label: string }[] = [
+  { value: "blue", label: "Blue" },
+  { value: "green", label: "Green" },
+  { value: "violet", label: "Violet" },
+  { value: "aurora", label: "Aurora" },
+];
+
+export function accentFor(accent: TileAccent | undefined, index: number): TileAccent {
+  return accent ?? TILE_ACCENTS[index % TILE_ACCENTS.length].value;
+}
 
 export const REFRESH_OPTIONS: { value: number; label: string }[] = [
   { value: 0, label: "Off" },
@@ -96,13 +115,27 @@ export function tileFromDashboard(def: ReportDef, override: boolean): boolean {
 
 // tileBody is the run body of one tile. A tile the dashboard decides runs with the dashboard's range, on the
 // report's own range field (the received time when it has none). All time sends null, which removes the
-// report's range for this run. Any other tile sends nothing and keeps its saved range. The body is never saved.
-export function tileBody(def: ReportDef, range: DashboardRange | null, override: boolean): RunBody {
-  if (!tileFromDashboard(def, override)) return {};
-  if (range === null) return { range: null };
-  const field = def.range?.field ?? RECEIVED;
-  if (range.last) return { range: { field, last: range.last } };
-  return { range: { field, from: range.from ?? null, to: range.to ?? null } };
+// report's range for this run. Any other tile sends nothing and keeps its saved range. Optional bucketOverride
+// switches the time bucket for this view only. The body is never saved.
+export function tileBody(
+  def: ReportDef,
+  range: DashboardRange | null,
+  override: boolean,
+  bucketOverride?: Bucket | null,
+): RunBody {
+  const body: RunBody = {};
+  if (tileFromDashboard(def, override)) {
+    if (range === null) {
+      body.range = null;
+    } else {
+      const field = def.range?.field ?? RECEIVED;
+      body.range = range.last ? { field, last: range.last } : { field, from: range.from ?? null, to: range.to ?? null };
+    }
+  }
+  if (bucketOverride && def.groupBy?.bucket) {
+    body.bucket = bucketOverride;
+  }
+  return body;
 }
 
 // rangeText names a dashboard range in words, for a tile: "all time", "last 7 days" or the two times.
@@ -112,4 +145,71 @@ export function rangeText(r: DashboardRange | null): string {
   const from = r.from ? formatReceived(r.from) : "the start";
   const to = r.to ? formatReceived(r.to) : "now";
   return `${from} to ${to}`;
+}
+
+function lastDurationMs(last: LastRange): number {
+  const unitMs: Record<RangeUnit, number> = {
+    minute: 60_000,
+    hour: 3_600_000,
+    day: 86_400_000,
+    week: 7 * 86_400_000,
+    month: 30 * 86_400_000,
+  };
+  return last.n * unitMs[last.unit];
+}
+
+// previousWindow computes the immediately preceding period of equal length for a KPI delta comparison.
+export function previousWindow(
+  def: ReportDef,
+  dashRange: DashboardRange | null,
+  override: boolean,
+  nowIso: string,
+): { range: RangeDef; label: string } | null {
+  const effective = tileFromDashboard(def, override)
+    ? dashRange
+    : def.range && !def.range.follow
+      ? { last: def.range.last, from: def.range.from, to: def.range.to }
+      : null;
+  if (!effective) return null;
+  const field = def.range?.field ?? RECEIVED;
+  const nowMs = Date.parse(nowIso);
+  if (Number.isNaN(nowMs)) return null;
+
+  if (effective.last) {
+    const span = lastDurationMs(effective.last);
+    const toMs = nowMs - span;
+    const fromMs = toMs - span;
+    return {
+      range: { field, from: new Date(fromMs).toISOString(), to: new Date(toMs).toISOString() },
+      label: `previous ${effective.last.n} ${effective.last.unit}${effective.last.n === 1 ? "" : "s"}`,
+    };
+  }
+  if (effective.from && effective.to) {
+    const fromMs = Date.parse(effective.from);
+    const toMs = Date.parse(effective.to);
+    if (Number.isNaN(fromMs) || Number.isNaN(toMs) || toMs <= fromMs) return null;
+    const span = toMs - fromMs;
+    return {
+      range: { field, from: new Date(fromMs - span).toISOString(), to: new Date(fromMs).toISOString() },
+      label: "previous period",
+    };
+  }
+  return null;
+}
+
+// compareValues formats a period-over-period percentage delta between current and previous values.
+export function compareValues(
+  current: string | null,
+  previous: string | null,
+): { text: string; tone: "up" | "down" | "flat" } | null {
+  if (current === null || previous === null) return null;
+  const cur = Number(current);
+  const prev = Number(previous);
+  if (!Number.isFinite(cur) || !Number.isFinite(prev) || prev === 0) return null;
+  const pct = ((cur - prev) / Math.abs(prev)) * 100;
+  if (Math.abs(pct) < 0.05) return { text: "0.0%", tone: "flat" };
+  return {
+    text: `${pct > 0 ? "↑" : "↓"} ${Math.abs(pct).toFixed(1)}%`,
+    tone: pct > 0 ? "up" : "down",
+  };
 }

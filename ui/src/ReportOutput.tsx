@@ -1,6 +1,7 @@
 import type { Api, Bucket, ChartKind, Field, MeasureOp, ReportDef, ReportResult } from "./api";
 import { chartItems, type ChartItem } from "./chartData";
 import { BarChart } from "./ChartBars";
+import { DonutChart } from "./ChartDonut";
 import { recordsText } from "./ChartParts";
 import { TimeChart } from "./ChartTime";
 import { formatKey, formatReceived, formatValue } from "./format";
@@ -62,18 +63,35 @@ export function Notes({ result }: { result: ReportResult }) {
   );
 }
 
-// GroupChart draws the groups as bars, or as columns or a line over time when the group is a time bucket.
+// GroupChart draws the groups as bars, a donut, or columns/a line over time when the group is a time bucket.
 export function GroupChart({
   items,
   kind,
   bucket,
   title,
+  totalText,
+  op,
+  decimals,
 }: {
   items: ChartItem[];
-  kind: "bar" | "line";
+  kind: "bar" | "line" | "donut";
   bucket: Bucket | null;
   title: string;
+  totalText?: string;
+  op?: MeasureOp;
+  decimals?: number | null;
 }) {
+  if (kind === "donut") {
+    return (
+      <DonutChart
+        items={items}
+        totalText={totalText ?? "-"}
+        op={op ?? "count"}
+        decimals={decimals ?? null}
+        title={title}
+      />
+    );
+  }
   return bucket ? (
     <TimeChart items={items} kind={kind === "line" ? "line" : "column"} title={title} />
   ) : (

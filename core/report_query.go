@@ -278,7 +278,7 @@ func aggregate(op string) string {
 var (
 	measureOps = []string{"count", "sum", "avg", "min", "max"}
 	buckets    = []string{"day", "week", "month", "year"}
-	charts     = []string{"bar", "line", "table", "number"}
+	charts     = []string{"bar", "line", "donut", "table", "number"}
 )
 
 func isNumeric(typ string) bool {
@@ -431,7 +431,7 @@ func buildReportAt(def reportDef, released []schema.Field, now time.Time) (*repo
 		return nil, badReport("tz: unknown time zone")
 	}
 	if !slices.Contains(charts, def.Chart) {
-		return nil, badReport("chart must be bar, line, table or number")
+		return nil, badReport("chart must be bar, line, donut, table or number")
 	}
 
 	q := &queryBuilder{values: map[string]string{}}

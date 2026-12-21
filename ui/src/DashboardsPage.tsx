@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type SavedDashboard } from "./api";
 import { ErrorText, go } from "./common";
+import { rangeText, REFRESH_OPTIONS } from "./dashboardModel";
 import { formatReceived } from "./format";
 import { canBuild, useSession } from "./session";
 
-// DashboardsPage lists the dashboards, with how many tiles each one has and when it was last changed.
-// Only roles that can build dashboards see the button to make one.
+function refreshLabel(seconds: number): string {
+  return REFRESH_OPTIONS.find((o) => o.value === seconds)?.label ?? `${seconds} s`;
+}
+
+// DashboardsPage lists the dashboards full width, with subtitle, tile count, default range and refresh interval.
 export function DashboardsPage() {
   const build = canBuild(useSession().role);
   const [dashboards, setDashboards] = useState<SavedDashboard[] | null>(null);
@@ -27,7 +31,7 @@ export function DashboardsPage() {
   }, []);
 
   return (
-    <>
+    <div className="dash-page">
       <header className="page-head">
         <div>
           <h1>Dashboards</h1>
@@ -68,17 +72,41 @@ export function DashboardsPage() {
                 <tr>
                   <th>Name</th>
                   <th>Tiles</th>
+                  <th>Default range</th>
+                  <th>Refresh</th>
                   <th>Last updated</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
                 {dashboards.map((d) => (
                   <tr key={d.id}>
                     <td>
-                      <a href={`#/dashboards/${d.id}`}>{d.name}</a>
+                      <a href={`#/dashboards/${d.id}`}>
+                        <strong>{d.name}</strong>
+                      </a>
+                      {d.definition.description && <div className="hint">{d.definition.description}</div>}
                     </td>
                     <td>{d.definition.tiles.length}</td>
+                    <td>{rangeText(d.definition.range ?? null)}</td>
+                    <td>
+                      <span className={d.definition.refreshSeconds > 0 ? "badge live" : "badge draft"}>
+                        {refreshLabel(d.definition.refreshSeconds)}
+                      </span>
+                    </td>
                     <td>{formatReceived(d.updatedAt)}</td>
+                    <td>
+                      <div className="actions">
+                        <a className="btn quiet small" href={`#/dashboards/${d.id}`}>
+                          Open
+                        </a>
+                        {build && (
+                          <a className="btn quiet small" href={`#/dashboards/${d.id}/edit`}>
+                            Edit
+                          </a>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -86,6 +114,6 @@ export function DashboardsPage() {
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 }

@@ -308,3 +308,32 @@ func TestReportWritesNeedHeaderForCookie(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildReportAllowsDonutChart(t *testing.T) {
+	def := countDef()
+	def.Chart = "donut"
+	def.GroupBy = &groupDef{Field: "office"}
+	if _, err := buildReport(def, salesFields); err != nil {
+		t.Fatalf("donut chart refused: %v", err)
+	}
+}
+
+func TestApplyRunBucketOverride(t *testing.T) {
+	timeDef := countDef()
+	timeDef.GroupBy = &groupDef{Field: "date", Bucket: "day"}
+	got, err := applyRun(timeDef, strings.NewReader(`{"bucket":"week"}`))
+	if err != nil {
+		t.Fatalf("valid bucket override failed: %v", err)
+	}
+	if got.GroupBy == nil || got.GroupBy.Bucket != "week" {
+		t.Fatalf("bucket = %+v, want week", got.GroupBy)
+	}
+	if _, err := applyRun(countDef(), strings.NewReader(`{"bucket":"week"}`)); err == nil {
+		t.Fatal("ungrouped report accepted bucket override")
+	}
+	textDef := countDef()
+	textDef.GroupBy = &groupDef{Field: "office"}
+	if _, err := applyRun(textDef, strings.NewReader(`{"bucket":"week"}`)); err == nil {
+		t.Fatal("text-grouped report accepted bucket override")
+	}
+}
