@@ -22,7 +22,7 @@ const (
 	defaultFeedLimit = 8
 	maxFeedLimit     = 20
 	maxFeedTags      = 6
-	maxFeedSummary   = 3
+	maxFeedSummary   = 4
 	maxFeedTextRunes = 40
 )
 

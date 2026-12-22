@@ -122,9 +122,11 @@ export function FeedTile({
             const clock = Number.isNaN(received.getTime()) ? "" : formatClock(received);
             return (
               <li className="feed-row" key={`${item.api}-${item.receivedAt}-${i}`}>
-                <span className="feed-api">
-                  {admin ? <a href={`#/apis/${encodeURIComponent(item.api)}`}>{item.apiName}</a> : item.apiName}
-                </span>
+                {!apiSlug && (
+                  <span className="feed-api">
+                    {admin ? <a href={`#/apis/${encodeURIComponent(item.api)}`}>{item.apiName}</a> : item.apiName}
+                  </span>
+                )}
                 <span className="feed-summary" title={summaryText}>
                   {summaryText}
                 </span>

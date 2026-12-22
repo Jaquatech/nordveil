@@ -448,10 +448,16 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "sum", "field": "amount" },
+        "measure": {
+          "op": "sum",
+          "field": "amount"
+        },
         "groupBy": null,
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "number"
       }
     },
@@ -462,10 +468,16 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "count", "field": "" },
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
         "groupBy": null,
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "number"
       }
     },
@@ -476,10 +488,16 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "avg", "field": "amount" },
+        "measure": {
+          "op": "avg",
+          "field": "amount"
+        },
         "groupBy": null,
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "number"
       }
     },
@@ -490,10 +508,16 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "sum", "field": "quantity" },
+        "measure": {
+          "op": "sum",
+          "field": "quantity"
+        },
         "groupBy": null,
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "number"
       }
     },
@@ -504,10 +528,19 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "sum", "field": "amount" },
-        "groupBy": { "field": "order_date", "bucket": "day" },
+        "measure": {
+          "op": "sum",
+          "field": "amount"
+        },
+        "groupBy": {
+          "field": "order_date",
+          "bucket": "month"
+        },
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "line"
       }
     },
@@ -518,10 +551,18 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "sum", "field": "amount" },
-        "groupBy": { "field": "office" },
+        "measure": {
+          "op": "sum",
+          "field": "amount"
+        },
+        "groupBy": {
+          "field": "office"
+        },
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "bar"
       }
     },
@@ -532,10 +573,18 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "sum", "field": "amount" },
-        "groupBy": { "field": "channel" },
+        "measure": {
+          "op": "sum",
+          "field": "amount"
+        },
+        "groupBy": {
+          "field": "channel"
+        },
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
         "chart": "donut"
       }
     },
@@ -546,32 +595,539 @@
       "definition": {
         "api": "sales-data-api",
         "tz": "Europe/Helsinki",
-        "measure": { "op": "sum", "field": "amount" },
-        "groupBy": { "field": "product" },
+        "measure": {
+          "op": "sum",
+          "field": "amount"
+        },
+        "groupBy": {
+          "field": "product"
+        },
         "filters": [],
-        "range": { "field": "order_date", "follow": true },
+        "range": {
+          "field": "order_date",
+          "follow": true
+        },
+        "chart": "bar"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Total tickets",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": null,
+        "filters": [],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Open tickets",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": null,
+        "filters": [
+          {
+            "field": "status",
+            "op": "in",
+            "values": [
+              "New",
+              "In progress"
+            ]
+          }
+        ],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 11,
+      "name": "SLA met",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": null,
+        "filters": [
+          {
+            "field": "sla_met",
+            "op": "eq",
+            "values": [
+              "true"
+            ]
+          }
+        ],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Avg. resolution (min)",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "avg",
+          "field": "resolution_minutes"
+        },
+        "groupBy": null,
+        "filters": [],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Tickets over time",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": {
+          "field": "created_at",
+          "bucket": "month"
+        },
+        "filters": [],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "line"
+      }
+    },
+    {
+      "id": 14,
+      "name": "Tickets by priority",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": {
+          "field": "priority"
+        },
+        "filters": [],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "donut"
+      }
+    },
+    {
+      "id": 15,
+      "name": "Tickets by team",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": {
+          "field": "team"
+        },
+        "filters": [],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "bar"
+      }
+    },
+    {
+      "id": 16,
+      "name": "Avg. resolution by category",
+      "api": "ticket-data-api",
+      "definition": {
+        "api": "ticket-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "avg",
+          "field": "resolution_minutes"
+        },
+        "groupBy": {
+          "field": "category"
+        },
+        "filters": [],
+        "range": {
+          "field": "created_at",
+          "follow": true
+        },
+        "chart": "bar"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Total sessions",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": null,
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Total data (MB)",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "sum",
+          "field": "data_mb"
+        },
+        "groupBy": null,
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Avg. session (s)",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "avg",
+          "field": "duration_seconds"
+        },
+        "groupBy": null,
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Dropped sessions",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": null,
+        "filters": [
+          {
+            "field": "dropped",
+            "op": "eq",
+            "values": [
+              "true"
+            ]
+          }
+        ],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "number"
+      }
+    },
+    {
+      "id": 21,
+      "name": "Data volume over time",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "sum",
+          "field": "data_mb"
+        },
+        "groupBy": {
+          "field": "start_time",
+          "bucket": "month"
+        },
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "line"
+      }
+    },
+    {
+      "id": 22,
+      "name": "Sessions by connection type",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "count",
+          "field": ""
+        },
+        "groupBy": {
+          "field": "connection_type"
+        },
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "donut"
+      }
+    },
+    {
+      "id": 23,
+      "name": "Data volume by region",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "sum",
+          "field": "data_mb"
+        },
+        "groupBy": {
+          "field": "region"
+        },
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
+        "chart": "bar"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Avg. data (MB) by network",
+      "api": "mobile-connection-data-api",
+      "definition": {
+        "api": "mobile-connection-data-api",
+        "tz": "Europe/Helsinki",
+        "measure": {
+          "op": "avg",
+          "field": "data_mb"
+        },
+        "groupBy": {
+          "field": "network"
+        },
+        "filters": [],
+        "range": {
+          "field": "start_time",
+          "follow": true
+        },
         "chart": "bar"
       }
     }
   ],
   "dashboards": [
     {
-      "name": "Overview",
+      "name": "Sales overview",
       "definition": {
-        "description": "Live sales overview and key metrics",
+        "description": "Revenue, order volume, regional offices, channels and masked customer ingest",
         "refreshSeconds": 30,
-        "range": { "last": { "n": 30, "unit": "day" } },
+        "range": null,
         "override": false,
         "tiles": [
-          { "reportId": 1, "width": "quarter", "accent": "blue" },
-          { "reportId": 2, "width": "quarter", "accent": "green" },
-          { "reportId": 3, "width": "quarter", "accent": "violet" },
-          { "reportId": 4, "width": "quarter", "accent": "aurora" },
-          { "reportId": 5, "width": "two-thirds" },
-          { "reportId": 6, "width": "third" },
-          { "reportId": 7, "width": "half" },
-          { "kind": "feed", "width": "half" },
-          { "reportId": 8, "width": "full" }
+          {
+            "reportId": 1,
+            "width": "quarter",
+            "accent": "blue"
+          },
+          {
+            "reportId": 2,
+            "width": "quarter",
+            "accent": "green"
+          },
+          {
+            "reportId": 3,
+            "width": "quarter",
+            "accent": "violet"
+          },
+          {
+            "reportId": 4,
+            "width": "quarter",
+            "accent": "aurora"
+          },
+          {
+            "reportId": 5,
+            "width": "two-thirds"
+          },
+          {
+            "reportId": 6,
+            "width": "third"
+          },
+          {
+            "reportId": 7,
+            "width": "half"
+          },
+          {
+            "reportId": 8,
+            "width": "half"
+          },
+          {
+            "kind": "feed",
+            "api": "sales-data-api",
+            "width": "full"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Service desk",
+      "definition": {
+        "description": "Ticket volume, SLA performance, resolution times and masked requester activity",
+        "refreshSeconds": 30,
+        "range": null,
+        "override": false,
+        "tiles": [
+          {
+            "reportId": 9,
+            "width": "quarter",
+            "accent": "blue"
+          },
+          {
+            "reportId": 10,
+            "width": "quarter",
+            "accent": "violet"
+          },
+          {
+            "reportId": 11,
+            "width": "quarter",
+            "accent": "green"
+          },
+          {
+            "reportId": 12,
+            "width": "quarter",
+            "accent": "aurora"
+          },
+          {
+            "reportId": 13,
+            "width": "two-thirds"
+          },
+          {
+            "reportId": 14,
+            "width": "third"
+          },
+          {
+            "reportId": 15,
+            "width": "half"
+          },
+          {
+            "reportId": 16,
+            "width": "half"
+          },
+          {
+            "kind": "feed",
+            "api": "ticket-data-api",
+            "width": "full"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Mobile network",
+      "definition": {
+        "description": "5G and 4G sessions, data volume, dropped calls and masked subscriber identifiers",
+        "refreshSeconds": 30,
+        "range": null,
+        "override": false,
+        "tiles": [
+          {
+            "reportId": 17,
+            "width": "quarter",
+            "accent": "blue"
+          },
+          {
+            "reportId": 18,
+            "width": "quarter",
+            "accent": "green"
+          },
+          {
+            "reportId": 19,
+            "width": "quarter",
+            "accent": "violet"
+          },
+          {
+            "reportId": 20,
+            "width": "quarter",
+            "accent": "aurora"
+          },
+          {
+            "reportId": 21,
+            "width": "two-thirds"
+          },
+          {
+            "reportId": 22,
+            "width": "third"
+          },
+          {
+            "reportId": 23,
+            "width": "half"
+          },
+          {
+            "reportId": 24,
+            "width": "half"
+          },
+          {
+            "kind": "feed",
+            "api": "mobile-connection-data-api",
+            "width": "full"
+          }
         ]
       }
     }
