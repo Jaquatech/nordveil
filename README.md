@@ -51,12 +51,13 @@ For the full Windows and macOS setup, HysHys rule configuration, three sample AP
 
 ## Use the UI
 
-Everyone (`admin`, `reporter`, and `viewer`) lands on the **reporting side** first after signing in. The left sidebar lists **Dashboards**, **Reports**, **Anonymization**, and **Data quality** organized into collapsible groups:
+Everyone (`admin`, `reporter`, and `viewer`) lands on the **reporting side** first after signing in. The compact left sidebar lists **Dashboards** (flat list), **Reports** (collapsible groups defaulting to API name, or custom **Menu group**), **Anonymization** (grouped by API), and **Data quality** (grouped by API):
 
-- **Dashboards** and **Reports** default to their API's display name (or **General** for multi-API dashboards). Builders can pick an existing **Menu group** or choose **+ Create new group…** in the report and dashboard editors.
+- **Dashboards** are listed directly under **Dashboards** with no API sub-grouping.
+- **Reports** default to their API's display name. Builders can pick an existing **Menu group** or choose **+ Create new group…** in the report editor. Opening a saved report includes in-place **Date range** (even modifying saved fixed ranges for the visit), **Grouping**, and **Refresh** controls plus **Used in** dashboard jump buttons at the top.
 - **Anonymization** and **Data quality** list saved check reports grouped by **API**, showing aggregate counts and charts only (raw failed message inspection stays strictly on the Admin side).
 
-Use the **profile dropdown** in the top-right corner for **Profile**, **Change password**, **Sign out**, and (for administrators) switching between **Administration** (APIs, tokens, check runners/templates, raw record inspection, Users, Settings) and **Reporting**.
+Use the **profile dropdown** in the top-right corner (showing your display **Name** when set) for **Profile** (edit display name), **Change password**, **Sign out**, and (for administrators) switching between **Administration** (APIs, tokens, check runners/templates, raw record inspection, Users, Settings) and **Reporting**.
 
 On the **Reports** page, **New report** builds a report on a released API: choose what to show (count, or sum, average, minimum or maximum of a number field), group it by a field or by time (day, week, month or year), filter it, limit it to a date range, and pick a chart. The preview updates as you change it, and can also refresh every 5 seconds to 5 minutes. Save it to come back to it later. **Export CSV** downloads the result on screen as a semicolon-separated file.
 

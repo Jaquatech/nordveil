@@ -8,7 +8,7 @@ import {
   type SavedReport,
 } from "./api";
 import { NAV_EVENT } from "./common";
-import { apiDisplayName, effectiveDashboardGroup, effectiveReportGroup, groupByLabel } from "./groupModel";
+import { apiDisplayName, effectiveReportGroup, groupByLabel } from "./groupModel";
 import { canBuild, useSession } from "./session";
 
 interface NavItem {
@@ -26,6 +26,61 @@ interface TreeSectionProps {
   groups: { group: string; items: NavItem[] }[];
   activeHref: string;
   emptyText: string;
+}
+
+function FlatSection({
+  title,
+  href,
+  active,
+  newHref,
+  newLabel,
+  items,
+  activeHref,
+  emptyText,
+}: {
+  title: string;
+  href: string;
+  active: boolean;
+  newHref?: string;
+  newLabel?: string;
+  items: NavItem[];
+  activeHref: string;
+  emptyText: string;
+}) {
+  return (
+    <div className="tree-section">
+      <div className="tree-section-head">
+        <a href={href} className={active ? "tree-section-title on" : "tree-section-title"}>
+          {title}
+        </a>
+        {newHref && (
+          <a href={newHref} className="tree-add" title={newLabel} aria-label={newLabel}>
+            +
+          </a>
+        )}
+      </div>
+      {items.length === 0 ? (
+        <p className="tree-empty">{emptyText}</p>
+      ) : (
+        <div className="tree-items tree-flat">
+          {items.map((item) => {
+            const isCurrent = activeHref === item.href;
+            return (
+              <a
+                key={item.id}
+                href={item.href}
+                className={isCurrent ? "on" : undefined}
+                aria-current={isCurrent ? "page" : undefined}
+                title={item.name}
+              >
+                {item.name}
+              </a>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function TreeSection({ title, href, active, newHref, newLabel, groups, activeHref, emptyText }: TreeSectionProps) {
@@ -46,7 +101,11 @@ function TreeSection({ title, href, active, newHref, newLabel, groups, activeHre
       ) : (
         groups.map((g) => (
           <details key={g.group} className="tree-group" open>
-            <summary>{g.group}</summary>
+            <summary>
+              <span className="tree-group-name" title={g.group}>
+                {g.group}
+              </span>
+            </summary>
             <div className="tree-items">
               {g.items.map((item) => {
                 const isCurrent = activeHref === item.href;
@@ -70,8 +129,8 @@ function TreeSection({ title, href, active, newHref, newLabel, groups, activeHre
   );
 }
 
-// UserSidebar renders the user-side reporting navigation: Dashboards, Reports, Anonymization and Data quality
-// organized into collapsible groups.
+// UserSidebar renders the compact user-side reporting navigation: flat Dashboards list, then collapsible
+// groups for Reports, Anonymization and Data quality.
 export function UserSidebar({ activeHref, section }: { activeHref: string; section: string }) {
   const build = canBuild(useSession().role);
   const [dashboards, setDashboards] = useState<SavedDashboard[]>([]);
@@ -111,10 +170,9 @@ export function UserSidebar({ activeHref, section }: { activeHref: string; secti
     };
   }, []);
 
-  const dashboardGroups = groupByLabel(
-    dashboards.map((d) => ({ id: d.id, name: d.name, href: `#/dashboards/${d.id}`, raw: d })),
-    (item) => effectiveDashboardGroup(item.raw, reports, apis),
-  );
+  const dashboardItems: NavItem[] = [...dashboards]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((d) => ({ id: d.id, name: d.name, href: `#/dashboards/${d.id}` }));
   const reportGroups = groupByLabel(
     reports.map((r) => ({ id: r.id, name: r.name, href: `#/reports/${r.id}`, raw: r })),
     (item) => effectiveReportGroup(item.raw, apis),
@@ -130,13 +188,13 @@ export function UserSidebar({ activeHref, section }: { activeHref: string; secti
 
   return (
     <nav className="tree-nav" aria-label="Reporting navigation">
-      <TreeSection
+      <FlatSection
         title="Dashboards"
         href="#/dashboards"
         active={section === "dashboards" && activeHref === "#/dashboards"}
         newHref={build ? "#/dashboards/new" : undefined}
         newLabel="New dashboard"
-        groups={dashboardGroups}
+        items={dashboardItems}
         activeHref={activeHref}
         emptyText="No dashboards yet"
       />

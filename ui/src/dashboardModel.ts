@@ -86,6 +86,12 @@ export function choiceFromRange(r: DashboardRange | null): RangeChoice {
   return { kind: "between", from: toLocalInput(r.from ?? ""), to: toLocalInput(r.to ?? "") };
 }
 
+// choiceFromReportRange reads a saved report's range into the picker. Follow or absent starts at all time.
+export function choiceFromReportRange(r: RangeDef | null): RangeChoice {
+  if (r === null || r.follow) return { kind: "all" };
+  return choiceFromRange({ last: r.last ?? null, from: r.from ?? null, to: r.to ?? null });
+}
+
 // choiceRange is the range a choice saves and sends. All time is null. Presets and Last N are relative, so
 // the server counts from each run. Between sends RFC 3339 times; when both are open it is all time.
 export function choiceRange(c: RangeChoice): DashboardRange | null {

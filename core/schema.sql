@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- Existing users keep admin: the default fills the new column.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role text NOT NULL DEFAULT 'admin'
     CHECK (role IN ('admin', 'reporter', 'viewer'));
+ALTER TABLE users ADD COLUMN IF NOT EXISTS name text NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS sessions (
     token_hash  text PRIMARY KEY,

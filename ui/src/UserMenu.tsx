@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api, errorText, type Account } from "./api";
+import { api, displayNameOf, errorText, initialsOf, type Account } from "./api";
 import { ErrorText } from "./common";
 import { isAdmin } from "./session";
 
@@ -59,7 +59,8 @@ export function UserMenu({
     }
   }
 
-  const initial = account.username.trim().charAt(0).toUpperCase() || "?";
+  const label = displayNameOf(account);
+  const initial = initialsOf(account);
 
   return (
     <details className="user-menu" ref={detailsRef}>
@@ -67,14 +68,14 @@ export function UserMenu({
         <span className="user-avatar" aria-hidden="true">
           {initial}
         </span>
-        <span className="user-name">{account.username}</span>
+        <span className="user-name">{label}</span>
         <span className="user-chevron" aria-hidden="true">
           ▾
         </span>
       </summary>
       <div className="user-menu-panel" role="menu">
         <div className="user-menu-head">
-          <strong>{account.username}</strong>
+          <strong>{label}</strong>
           <span className="badge draft">{ROLE_NAME[account.role]}</span>
         </div>
         <a href="#/profile" role="menuitem" onClick={close}>

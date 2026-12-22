@@ -46,20 +46,20 @@ func (m *memAuth) UserCount(context.Context) (int, error) {
 	return len(m.users), nil
 }
 
-func (m *memAuth) CreateUser(_ context.Context, username, passwordHash, role string) (UserInfo, error) {
+func (m *memAuth) CreateUser(_ context.Context, username, name, passwordHash, role string) (UserInfo, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.users[username]; ok {
 		return UserInfo{}, errUsernameTaken
 	}
 	m.nextID++
-	u := User{ID: m.nextID, Username: username, PasswordHash: passwordHash, Role: role}
+	u := User{ID: m.nextID, Username: username, Name: name, PasswordHash: passwordHash, Role: role}
 	m.users[username] = u
 	return info(u), nil
 }
 
 func info(u User) UserInfo {
-	return UserInfo{ID: u.ID, Username: u.Username, Role: u.Role}
+	return UserInfo{ID: u.ID, Username: u.Username, Name: u.Name, Role: u.Role}
 }
 
 func (m *memAuth) ListUsers(context.Context) ([]UserInfo, error) {
@@ -111,6 +111,9 @@ func (m *memAuth) UpdateUser(_ context.Context, id int64, c userChange) (UserInf
 	}
 	if c.role != "" && c.role != roleAdmin && u.Role == roleAdmin && m.otherAdmins(id) == 0 {
 		return UserInfo{}, false, errLastAdmin
+	}
+	if c.name != nil {
+		u.Name = *c.name
 	}
 	if c.role != "" {
 		u.Role = c.role
@@ -165,7 +168,7 @@ func (m *memAuth) SessionByHash(_ context.Context, tokenHash string) (Session, b
 	if !ok {
 		return Session{}, false, nil
 	}
-	return Session{UserID: u.ID, Username: u.Username, Role: u.Role, ExpiresAt: s.expiresAt}, true, nil
+	return Session{UserID: u.ID, Username: u.Username, Name: u.Name, Role: u.Role, ExpiresAt: s.expiresAt}, true, nil
 }
 
 func (m *memAuth) DeleteSession(_ context.Context, tokenHash string) error {
@@ -507,5 +510,52 @@ func TestLoginLimiterMemoryIsBounded(t *testing.T) {
 	}
 	if n := len(l.failures); n > maxTrackedUsers {
 		t.Fatalf("%d tracked usernames, limit %d", n, maxTrackedUsers)
+	}
+}
+
+func TestDisplayNameCreateUpdateAndProfile(t *testing.T) {
+	fx := newFixture(t)
+	h := fx.s.Routes()
+	const pw = "display name pw 12"
+	rec := call(h, http.MethodPost, "/api/users",
+		`{"username":"jan.dev","name":"  Jan Virtanen  ","password":"`+pw+`","role":"reporter"}`, fx.cookies[roleAdmin])
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create with name: got %d (%s)", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"name":"Jan Virtanen"`) {
+		t.Fatalf("trimmed name missing: %s", rec.Body)
+	}
+
+	// Sign in and verify login + /me include name.
+	cookie, code := loginAs(t, fx.s, "jan.dev", pw)
+	if code != http.StatusOK || cookie == nil {
+		t.Fatalf("login failed: %d", code)
+	}
+	me := call(h, http.MethodGet, "/api/auth/me", "", cookie)
+	if me.Code != http.StatusOK || !strings.Contains(me.Body.String(), `"name":"Jan Virtanen"`) {
+		t.Fatalf("me missing name: %d %s", me.Code, me.Body)
+	}
+
+	// Updating only name via admin route keeps the user's session alive.
+	u, _, _ := fx.store.UserByName(context.Background(), "jan.dev")
+	upd := call(h, http.MethodPut, "/api/users/"+itoa(u.ID), `{"name":"Jan V."}`, fx.cookies[roleAdmin])
+	if upd.Code != http.StatusOK || !strings.Contains(upd.Body.String(), `"name":"Jan V."`) {
+		t.Fatalf("update name: %d %s", upd.Code, upd.Body)
+	}
+	me2 := call(h, http.MethodGet, "/api/auth/me", "", cookie)
+	if me2.Code != http.StatusOK || !strings.Contains(me2.Body.String(), `"name":"Jan V."`) {
+		t.Fatalf("session ended or name stale after name change: %d %s", me2.Code, me2.Body)
+	}
+
+	// Self-service profile update works and keeps session alive.
+	prof := call(h, http.MethodPost, "/api/auth/profile", `{"name":"Jan Example"}`, cookie)
+	if prof.Code != http.StatusOK || !strings.Contains(prof.Body.String(), `"name":"Jan Example"`) {
+		t.Fatalf("update profile: %d %s", prof.Code, prof.Body)
+	}
+
+	// Overlong name is refused with 400.
+	bad := call(h, http.MethodPost, "/api/auth/profile", `{"name":"`+strings.Repeat("a", 101)+`"}`, cookie)
+	if bad.Code != http.StatusBadRequest {
+		t.Fatalf("overlong name: got %d, want 400", bad.Code)
 	}
 }

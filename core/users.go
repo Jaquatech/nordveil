@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Jaquatech/nordveil/internal/web"
 	"golang.org/x/crypto/bcrypt"
@@ -17,8 +19,18 @@ var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{3,64}$`)
 type UserInfo struct {
 	ID        int64     `json:"id"`
 	Username  string    `json:"username"`
+	Name      string    `json:"name"`
 	Role      string    `json:"role"`
 	CreatedAt time.Time `json:"createdAt"`
+}
+
+// cleanDisplayName trims a display name and checks its length. Empty is allowed.
+func cleanDisplayName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > 100 || strings.ContainsRune(name, 0) {
+		return "", errors.New("name must be at most 100 characters")
+	}
+	return name, nil
 }
 
 // checkUsername checks the username rule. The error names the rule.
@@ -44,6 +56,7 @@ func (s *Server) listUsers(w http.ResponseWriter, r *http.Request) {
 func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Username string `json:"username"`
+		Name     string `json:"name"`
 		Password string `json:"password"`
 		Role     string `json:"role"`
 	}
@@ -52,6 +65,11 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := checkUsername(in.Username); err != nil {
+		web.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	name, err := cleanDisplayName(in.Name)
+	if err != nil {
 		web.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -68,7 +86,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) {
 		fail(w, "hash password", err)
 		return
 	}
-	u, err := s.auth.CreateUser(r.Context(), in.Username, string(hash), in.Role)
+	u, err := s.auth.CreateUser(r.Context(), in.Username, name, string(hash), in.Role)
 	if errors.Is(err, errUsernameTaken) {
 		web.Error(w, http.StatusConflict, "a user with this username exists")
 		return
@@ -89,6 +107,7 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var in struct {
+		Name     *string `json:"name"`
 		Role     *string `json:"role"`
 		Password *string `json:"password"`
 	}
@@ -96,11 +115,19 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) {
 		web.Error(w, http.StatusBadRequest, "invalid JSON")
 		return
 	}
-	if in.Role == nil && in.Password == nil {
-		web.Error(w, http.StatusBadRequest, "give a role or a password to change")
+	if in.Name == nil && in.Role == nil && in.Password == nil {
+		web.Error(w, http.StatusBadRequest, "give a name, role or password to change")
 		return
 	}
 	var change userChange
+	if in.Name != nil {
+		name, err := cleanDisplayName(*in.Name)
+		if err != nil {
+			web.Error(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		change.name = &name
+	}
 	if in.Role != nil {
 		if !validRole(*in.Role) {
 			web.Error(w, http.StatusBadRequest, "role must be admin, reporter or viewer")

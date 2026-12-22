@@ -41,14 +41,28 @@ export type Role = "admin" | "reporter" | "viewer";
 // Account is who is signed in, as core reports it.
 export interface Account {
   username: string;
+  name?: string;
   role: Role;
 }
 
 export interface UserRow {
   id: number;
   username: string;
+  name: string;
   role: Role;
   createdAt: string;
+}
+
+export function displayNameOf(u: { username: string; name?: string }): string {
+  const n = u.name?.trim();
+  return n ? n : u.username;
+}
+
+export function initialsOf(u: { username: string; name?: string }): string {
+  const label = displayNameOf(u).trim();
+  const parts = label.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return label.charAt(0).toUpperCase() || "?";
 }
 
 // ImportItem is what an import does with one entry of a configuration file.
@@ -115,14 +129,15 @@ export const api = {
   login: (username: string, password: string) =>
     request<Account>("POST", "/api/auth/login", { username, password }),
   logout: () => request<void>("POST", "/api/auth/logout"),
+  updateProfile: (name: string) => request<Account>("POST", "/api/auth/profile", { name }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>("POST", "/api/auth/password", { currentPassword, newPassword }),
   async listUsers(): Promise<UserRow[]> {
     return (await request<{ users: UserRow[] }>("GET", "/api/users")).users;
   },
-  createUser: (input: { username: string; password: string; role: Role }) =>
+  createUser: (input: { username: string; name?: string; password: string; role: Role }) =>
     request<UserRow>("POST", "/api/users", input),
-  updateUser: (id: number, input: { role?: Role; password?: string }) =>
+  updateUser: (id: number, input: { name?: string; role?: Role; password?: string }) =>
     request<UserRow>("PUT", `/api/users/${id}`, input),
   deleteUser: (id: number) => request<void>("DELETE", `/api/users/${id}`),
   async listApis(): Promise<Api[]> {

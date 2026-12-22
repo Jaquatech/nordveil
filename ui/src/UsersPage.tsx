@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, errorText, type Role, type UserRow } from "./api";
+import { api, errorText, type Account, type Role, type UserRow } from "./api";
 import { ErrorText } from "./common";
 import { formatReceived } from "./format";
 import { useSession } from "./session";
@@ -10,10 +10,11 @@ const ROLE_LABEL: Record<Role, string> = { admin: "Admin", reporter: "Reporter",
 
 // UsersPage lists the users and lets an administrator add them, change their role or password, and delete them.
 // Passwords exist only in the form state while they are typed. Core refuses what would leave no administrator.
-export function UsersPage() {
+export function UsersPage({ onAccountUpdated }: { onAccountUpdated?: (next: Account) => void }) {
   const me = useSession();
   const [users, setUsers] = useState<UserRow[] | null>(null);
   const [error, setError] = useState("");
+  const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<Role>("viewer");
@@ -47,7 +48,8 @@ export function UsersPage() {
     setAdding(true);
     setError("");
     try {
-      await api.createUser({ username: username.trim(), password, role });
+      await api.createUser({ username: username.trim(), name: name.trim(), password, role });
+      setName("");
       setUsername("");
       setPassword("");
       setRole("viewer");
@@ -73,6 +75,15 @@ export function UsersPage() {
           <h2>Add user</h2>
         </div>
         <form className="actions" onSubmit={add}>
+          <label className="field">
+            <span>Name</span>
+            <input
+              maxLength={100}
+              placeholder="Display name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </label>
           <label className="field">
             <span>Username</span>
             <input
@@ -119,6 +130,7 @@ export function UsersPage() {
             <table>
               <thead>
                 <tr>
+                  <th>Name</th>
                   <th>Username</th>
                   <th>Role</th>
                   <th>Created</th>
@@ -134,6 +146,7 @@ export function UsersPage() {
                     user={u}
                     isMe={u.username === me.username}
                     onChanged={reload}
+                    onAccountUpdated={onAccountUpdated}
                     onError={setError}
                   />
                 ))}
@@ -146,19 +159,23 @@ export function UsersPage() {
   );
 }
 
-// UserLine is one row: the role select, and the forms to set a password or delete the user.
+// UserLine is one row: the display name, role select, and forms to edit name, set a password or delete the user.
 function UserLine({
   user,
   isMe,
   onChanged,
+  onAccountUpdated,
   onError,
 }: {
   user: UserRow;
   isMe: boolean;
   onChanged: () => Promise<void>;
+  onAccountUpdated?: (next: Account) => void;
   onError: (message: string) => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nextName, setNextName] = useState(user.name);
   const [settingPassword, setSettingPassword] = useState(false);
   const [next, setNext] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -180,6 +197,49 @@ function UserLine({
   return (
     <tr>
       <td>
+        {editingName ? (
+          <form
+            className="actions"
+            onSubmit={(e) => {
+              e.preventDefault();
+              run(
+                async () => {
+                  const updated = await api.updateUser(user.id, { name: nextName.trim() });
+                  if (isMe && onAccountUpdated) {
+                    onAccountUpdated({ username: updated.username, name: updated.name, role: updated.role });
+                  }
+                },
+                () => setEditingName(false),
+              );
+            }}
+          >
+            <input
+              aria-label={`Name for ${user.username}`}
+              maxLength={100}
+              autoFocus
+              value={nextName}
+              onChange={(e) => setNextName(e.target.value)}
+            />
+            <button className="btn small" type="submit" disabled={busy}>
+              Save
+            </button>
+            <button
+              className="btn quiet small"
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                setNextName(user.name);
+                setEditingName(false);
+              }}
+            >
+              Cancel
+            </button>
+          </form>
+        ) : (
+          user.name || <span className="hint">—</span>
+        )}
+      </td>
+      <td>
         {user.username}
         {isMe && <span className="hint"> (you)</span>}
       </td>
@@ -199,9 +259,19 @@ function UserLine({
       </td>
       <td>{formatReceived(user.createdAt)}</td>
       <td>
-        {!settingPassword && !confirming && (
+        {!editingName && !settingPassword && !confirming && (
           <div className="actions">
-            {/* Your own password changes in the sidebar, which keeps this session; here it would end it. */}
+            <button
+              className="linkbtn"
+              disabled={busy}
+              onClick={() => {
+                setNextName(user.name);
+                setEditingName(true);
+              }}
+            >
+              Edit name
+            </button>
+            {/* Your own password changes in the profile menu, which keeps this session; here it would end it. */}
             {!isMe && (
               <button className="linkbtn" disabled={busy} onClick={() => setSettingPassword(true)}>
                 Set password

@@ -94,7 +94,7 @@ func newFixture(t *testing.T) fixture {
 	fx.cookies[roleAdmin] = fx.session(t, testAdminUser)
 	for _, role := range []string{roleReporter, roleViewer} {
 		name := role + "-user"
-		if _, err := store.CreateUser(context.Background(), name, "not-used", role); err != nil {
+		if _, err := store.CreateUser(context.Background(), name, "", "not-used", role); err != nil {
 			t.Fatal(err)
 		}
 		fx.cookies[role] = fx.session(t, name)
@@ -236,7 +236,7 @@ func TestDenyByDefaultWithNoRoles(t *testing.T) {
 
 func TestUnknownRoleIsDenied(t *testing.T) {
 	fx := newFixture(t)
-	if _, err := fx.store.CreateUser(context.Background(), "odd", "not-used", "owner"); err != nil {
+	if _, err := fx.store.CreateUser(context.Background(), "odd", "", "not-used", "owner"); err != nil {
 		t.Fatal(err)
 	}
 	cookie := fx.session(t, "odd")
@@ -440,7 +440,7 @@ func TestListUsersShowsNoHashes(t *testing.T) {
 func TestLastAdministratorIsKept(t *testing.T) {
 	fx := newFixture(t)
 	ctx := context.Background()
-	second, err := fx.store.CreateUser(ctx, "second.admin", "not-used", roleAdmin)
+	second, err := fx.store.CreateUser(ctx, "second.admin", "", "not-used", roleAdmin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -466,7 +466,7 @@ func TestLastAdministratorIsKept(t *testing.T) {
 func TestCannotDeleteOwnAccount(t *testing.T) {
 	fx := newFixture(t)
 	ctx := context.Background()
-	if _, err := fx.store.CreateUser(ctx, "second.admin", "not-used", roleAdmin); err != nil {
+	if _, err := fx.store.CreateUser(ctx, "second.admin", "", "not-used", roleAdmin); err != nil {
 		t.Fatal(err)
 	}
 	admin, _, _ := fx.store.UserByName(ctx, testAdminUser)
@@ -495,7 +495,7 @@ func TestPasswordChange(t *testing.T) {
 	fx := newFixture(t)
 	ctx := context.Background()
 	const oldPw, newPw = "old password 1234", "new password 5678"
-	if _, err := fx.store.CreateUser(ctx, "pw.user", minHash(t, oldPw), roleReporter); err != nil {
+	if _, err := fx.store.CreateUser(ctx, "pw.user", "", minHash(t, oldPw), roleReporter); err != nil {
 		t.Fatal(err)
 	}
 	h := fx.s.Routes()
@@ -546,7 +546,7 @@ func TestWrongCurrentPasswordCountsTowardRateLimit(t *testing.T) {
 	fx := newFixture(t)
 	ctx := context.Background()
 	const pw = "rate limit pw 1234"
-	if _, err := fx.store.CreateUser(ctx, "limited.user", minHash(t, pw), roleViewer); err != nil {
+	if _, err := fx.store.CreateUser(ctx, "limited.user", "", minHash(t, pw), roleViewer); err != nil {
 		t.Fatal(err)
 	}
 	cookie, _ := loginAs(t, fx.s, "limited.user", pw)

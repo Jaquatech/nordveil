@@ -353,13 +353,20 @@ function App() {
         {shown.page === "dq-report-compare" && (
           <DqCompare key={`udc-${shown.a}-${shown.b}`} a={shown.a} b={shown.b} backHref="#/dq-reports" />
         )}
-        {shown.page === "profile" && <ProfilePage account={account} />}
+        {shown.page === "profile" && (
+          <ProfilePage
+            account={account}
+            onAccountUpdated={(next) => setAuth({ status: "in", account: next })}
+          />
+        )}
         {shown.page === "password" && <PasswordPage />}
         {shown.page === "list" && <ApisPage />}
         {shown.page === "new" && <ApiBuilder />}
         {shown.page === "edit" && <ApiEdit key={shown.slug} slug={shown.slug} />}
         {shown.page === "detail" && <ApiDetail key={shown.slug} slug={shown.slug} />}
-        {shown.page === "users" && <UsersPage />}
+        {shown.page === "users" && (
+          <UsersPage onAccountUpdated={(next) => setAuth({ status: "in", account: next })} />
+        )}
         {shown.page === "settings" && <SettingsPage />}
         {shown.page === "anon" && <AnonPage />}
         {shown.page === "anon-new" && <AnonEditor key="new" templateId={null} />}

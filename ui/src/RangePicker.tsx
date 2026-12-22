@@ -12,8 +12,8 @@ export function RangePicker({
 }: {
   choice: RangeChoice;
   onChoice: (c: RangeChoice) => void;
-  override: boolean;
-  onOverride: (on: boolean) => void;
+  override?: boolean;
+  onOverride?: (on: boolean) => void;
 }) {
   return (
     <>
@@ -32,10 +32,12 @@ export function RangePicker({
       </label>
       {choice.kind === "last" && <LastInputs n={choice.n} unit={choice.unit} onChange={onChoice} />}
       {choice.kind === "between" && <BetweenInputs from={choice.from} to={choice.to} onChange={onChoice} />}
-      <label className="check">
-        <input type="checkbox" checked={override} onChange={(e) => onOverride(e.target.checked)} />
-        <span>Apply to all reports</span>
-      </label>
+      {onOverride !== undefined && (
+        <label className="check">
+          <input type="checkbox" checked={override ?? false} onChange={(e) => onOverride(e.target.checked)} />
+          <span>Apply to all reports</span>
+        </label>
+      )}
     </>
   );
 }

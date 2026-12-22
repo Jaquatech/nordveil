@@ -11,8 +11,6 @@ import {
   type TileWidth,
 } from "./api";
 import { ErrorText, go, notifyNav } from "./common";
-import { GroupField } from "./GroupField";
-import { knownGroups } from "./groupModel";
 import {
   choiceFromRange,
   choiceRange,
@@ -27,7 +25,6 @@ import { RangePicker } from "./RangePicker";
 // The dashboard as it is being edited. Nothing is saved until "Save dashboard".
 interface Draft {
   name: string;
-  group: string;
   description: string;
   refreshSeconds: number;
   range: RangeChoice; // the saved default range; opening the dashboard starts from it
@@ -35,10 +32,9 @@ interface Draft {
   tiles: DashboardTile[];
 }
 
-// DashboardEditor sets the name, group, subtitle, refresh interval, default range and tiles of one dashboard.
+// DashboardEditor sets the name, subtitle, refresh interval, default range and tiles of one dashboard.
 export function DashboardEditor({ id }: { id: number | null }) {
   const [reports, setReports] = useState<SavedReport[] | null>(null);
-  const [dashboards, setDashboards] = useState<SavedDashboard[]>([]);
   const [apis, setApis] = useState<Api[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -52,19 +48,17 @@ export function DashboardEditor({ id }: { id: number | null }) {
   useEffect(() => {
     let current = true;
     const existing: Promise<SavedDashboard | null> = id === null ? Promise.resolve(null) : api.getDashboard(id);
-    Promise.all([api.listReports(), api.listDashboards(), api.listApis(), existing]).then(
-      ([list, dashList, apiList, dash]) => {
+    Promise.all([api.listReports(), api.listApis(), existing]).then(
+      ([list, apiList, dash]) => {
         if (!current) return;
         setReports(list);
-        setDashboards(dashList);
         setApis(apiList.filter((a) => a.releasedFields !== null));
         setAddId(list[0]?.id ?? null);
         setDraft(
           dash === null
-            ? { name: "", group: "", description: "", refreshSeconds: 30, range: { kind: "all" }, override: false, tiles: [] }
+            ? { name: "", description: "", refreshSeconds: 30, range: { kind: "all" }, override: false, tiles: [] }
             : {
                 name: dash.name,
-                group: dash.definition.group ?? "",
                 description: dash.definition.description ?? "",
                 refreshSeconds: dash.definition.refreshSeconds,
                 range: choiceFromRange(dash.definition.range ?? null),
@@ -103,7 +97,6 @@ export function DashboardEditor({ id }: { id: number | null }) {
   const chosen = reports.find((r) => r.id === addId);
   const full = draft.tiles.length >= MAX_TILES;
   const definition: DashboardDef = {
-    ...(draft.group.trim() ? { group: draft.group.trim() } : {}),
     ...(draft.description.trim() ? { description: draft.description.trim() } : {}),
     refreshSeconds: draft.refreshSeconds,
     range: choiceRange(draft.range),
@@ -214,12 +207,6 @@ export function DashboardEditor({ id }: { id: number | null }) {
             <span>Dashboard name</span>
             <input value={draft.name} maxLength={100} onChange={(e) => change((d) => ({ ...d, name: e.target.value }))} />
           </label>
-          <GroupField
-            value={draft.group}
-            defaultLabel="Auto (by API or General)"
-            groups={knownGroups(reports, dashboards, apis)}
-            onChange={(group) => change((d) => ({ ...d, group }))}
-          />
           <label className="field">
             <span>Subtitle (optional)</span>
             <input

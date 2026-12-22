@@ -116,6 +116,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/login", s.login)
 	mux.HandleFunc("POST /api/auth/logout", s.logout)
 	mux.HandleFunc("GET /api/auth/me", s.me)
+	mux.HandleFunc("POST /api/auth/profile", s.updateProfile)
 	mux.HandleFunc("POST /api/auth/password", s.changePassword)
 	for _, rt := range s.apiRoutes() {
 		mux.HandleFunc(rt.pattern, s.guard(rt.roles...)(rt.handler))

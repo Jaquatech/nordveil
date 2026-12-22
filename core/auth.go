@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"unicode/utf8"
@@ -49,6 +51,7 @@ var (
 type User struct {
 	ID           int64
 	Username     string
+	Name         string
 	PasswordHash string
 	Role         string
 }
@@ -57,12 +60,14 @@ type User struct {
 type Session struct {
 	UserID    int64
 	Username  string
+	Name      string
 	Role      string
 	ExpiresAt time.Time
 }
 
-// userChange is what UpdateUser changes. An empty field keeps what it has.
+// userChange is what UpdateUser changes. A nil name or empty role/password keeps what it has.
 type userChange struct {
+	name         *string
 	role         string
 	passwordHash string
 	keepSession  string // token hash of the one session that stays signed in; empty keeps none
@@ -73,7 +78,7 @@ type userChange struct {
 type AuthStore interface {
 	UserCount(ctx context.Context) (int, error)
 	// CreateUser returns errUsernameTaken when the username exists.
-	CreateUser(ctx context.Context, username, passwordHash, role string) (UserInfo, error)
+	CreateUser(ctx context.Context, username, name, passwordHash, role string) (UserInfo, error)
 	ListUsers(ctx context.Context) ([]UserInfo, error)
 	// UpdateUser reports found=false, with no error, when there is no such user. It returns errLastAdmin when
 	// the change would leave no administrator.
@@ -180,9 +185,10 @@ func (s *Server) session(r *http.Request) (Session, bool, error) {
 	return Session{}, false, nil
 }
 
-// account is who is signed in, as sign-in and me reply.
+// account is who is signed in, as sign-in, me and profile reply.
 type account struct {
 	Username string `json:"username"`
+	Name     string `json:"name,omitempty"`
 	Role     string `json:"role"`
 }
 
@@ -234,7 +240,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	s.limiter.reset(in.Username)
 	http.SetCookie(w, s.sessionCookie(token, int(sessionTTL.Seconds())))
-	web.JSON(w, http.StatusOK, account{Username: user.Username, Role: user.Role})
+	web.JSON(w, http.StatusOK, account{Username: user.Username, Name: user.Name, Role: user.Role})
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
@@ -262,7 +268,46 @@ func (s *Server) me(w http.ResponseWriter, r *http.Request) {
 		web.Error(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
-	web.JSON(w, http.StatusOK, account{Username: sess.Username, Role: sess.Role})
+	web.JSON(w, http.StatusOK, account{Username: sess.Username, Name: sess.Name, Role: sess.Role})
+}
+
+// updateProfile lets a signed-in user update their own display name without ending their sessions.
+func (s *Server) updateProfile(w http.ResponseWriter, r *http.Request) {
+	sess, ok, err := s.session(r)
+	if err != nil {
+		fail(w, "check session", err)
+		return
+	}
+	if !ok {
+		web.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	if !hasNordveilHeader(r) {
+		web.Error(w, http.StatusForbidden, "X-Nordveil header required")
+		return
+	}
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+		web.Error(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	name, err := cleanDisplayName(in.Name)
+	if err != nil {
+		web.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	updated, found, err := s.auth.UpdateUser(r.Context(), sess.UserID, userChange{name: &name})
+	if err != nil {
+		fail(w, "update profile", err)
+		return
+	}
+	if !found {
+		web.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+	web.JSON(w, http.StatusOK, account{Username: updated.Username, Name: updated.Name, Role: updated.Role})
 }
 
 // changePassword lets a signed-in user change their own password. Their other sessions end; this one stays.
@@ -399,7 +444,11 @@ func bootstrapAdmin(ctx context.Context, store AuthStore, username, password str
 	if err != nil {
 		return err
 	}
-	if _, err := store.CreateUser(ctx, username, string(hash), roleAdmin); err != nil {
+	name := strings.TrimSpace(os.Getenv("ADMIN_NAME"))
+	if _, err := cleanDisplayName(name); err != nil {
+		name = ""
+	}
+	if _, err := store.CreateUser(ctx, username, name, string(hash), roleAdmin); err != nil {
 		return err
 	}
 	log.Printf("admin user %s created", username)
