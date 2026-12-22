@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, errorText, type Api, type SavedReport } from "./api";
 import { ErrorText, go } from "./common";
 import { formatReceived } from "./format";
+import { apiDisplayName, effectiveReportGroup } from "./groupModel";
 import { canBuild, useSession } from "./session";
 
 // ReportsPage lists the saved reports, with the API each one reports on and when it was last changed.
@@ -66,8 +67,10 @@ export function ReportsPage() {
               <thead>
                 <tr>
                   <th>Name</th>
+                  <th>Group</th>
                   <th>API</th>
                   <th>Last updated</th>
+                  <th />
                 </tr>
               </thead>
               <tbody>
@@ -76,8 +79,21 @@ export function ReportsPage() {
                     <td>
                       <a href={`#/reports/${r.id}`}>{r.name}</a>
                     </td>
-                    <td>{apis.find((a) => a.slug === r.definition.api)?.name ?? r.definition.api}</td>
+                    <td>{effectiveReportGroup(r, apis)}</td>
+                    <td>{apiDisplayName(r.definition.api, apis)}</td>
                     <td>{formatReceived(r.updatedAt)}</td>
+                    <td>
+                      <div className="actions">
+                        <a className="btn quiet small" href={`#/reports/${r.id}`}>
+                          Open
+                        </a>
+                        {build && (
+                          <a className="btn quiet small" href={`#/reports/${r.id}/edit`}>
+                            Edit
+                          </a>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>

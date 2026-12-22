@@ -5,7 +5,7 @@ import { AnonGuide } from "./AnonGuide";
 import { AnonResult } from "./AnonResult";
 import { AnonTagsButton } from "./AnonTagsButton";
 import { buildAnonDef, declaredFields, formFromAnonDef, newAnonForm, preselectedFields, takeHandoff, type AnonForm } from "./anonModel";
-import { ErrorText, go } from "./common";
+import { ErrorText, go, notifyNav } from "./common";
 
 // NamePrompt asks for a name inline, then saves.
 export function NamePrompt({
@@ -159,6 +159,7 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
     setError("");
     try {
       const saved = await api.saveAnonRun(name, templateId, result.definition);
+      notifyNav();
       setAsking(null);
       setStatus({ text: "Results saved.", href: `#/anon/runs/${saved.id}` });
     } catch (err) {
@@ -240,7 +241,7 @@ export function AnonEditor({ templateId }: { templateId: number | null }) {
         <div className="preview">
         <AnonGuide />
         {result ? (
-          <AnonResult key={result.ranAt + result.total} result={result} saved={false} />
+          <AnonResult key={result.ranAt + result.total} result={result} saved={false} allowMessages />
         ) : (
           <section className="panel">
             <div className="empty">

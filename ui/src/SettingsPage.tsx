@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from "react";
 import { api, errorText, type ImportItem } from "./api";
-import { ErrorText } from "./common";
+import { ErrorText, notifyNav } from "./common";
 
 const ACTION_LABEL: Record<ImportItem["action"], string> = { add: "Add", skip: "Skip", invalid: "Cannot import" };
 
@@ -64,6 +64,7 @@ export function SettingsPage() {
       const res = await api.importConfig(pack, true);
       setItems(res.items);
       setApplied(true);
+      notifyNav();
     });
   }
 

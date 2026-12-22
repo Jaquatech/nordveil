@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type DqRunSummary, type DqTemplate } from "./api";
-import { ErrorText, go } from "./common";
+import { ErrorText, go, notifyNav } from "./common";
 import { formatReceived } from "./format";
 import { formatPercent, pct } from "./anonModel";
 import { setHandoff } from "./dqModel";
@@ -38,6 +38,7 @@ export function DqPage() {
         setTemplates((list) => (list ?? []).filter((t) => t.id !== id));
       } else {
         await api.deleteDqRun(id);
+        notifyNav();
         setRuns((list) => (list ?? []).filter((r) => r.id !== id));
         setPicked((p) => p.filter((x) => x !== id));
       }

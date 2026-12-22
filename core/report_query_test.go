@@ -337,3 +337,19 @@ func TestApplyRunBucketOverride(t *testing.T) {
 		t.Fatal("text-grouped report accepted bucket override")
 	}
 }
+
+func TestBuildReportGroupValidation(t *testing.T) {
+	def := countDef()
+	def.Group = "Finance"
+	if _, err := buildReport(def, salesFields); err != nil {
+		t.Fatalf("valid group refused: %v", err)
+	}
+	def.Group = strings.Repeat("a", 101)
+	if _, err := buildReport(def, salesFields); err == nil {
+		t.Fatal("group > 100 chars accepted")
+	}
+	def.Group = "bad\x00group"
+	if _, err := buildReport(def, salesFields); err == nil {
+		t.Fatal("group with NUL rune accepted")
+	}
+}

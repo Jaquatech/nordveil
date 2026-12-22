@@ -7,9 +7,17 @@ import { DqSummary } from "./DqSummary";
 import { fillBuckets, type FilledBucket, type MessageFilter } from "./dqModel";
 
 // DqResult is the result area of a check: over time, headline, problems found, per field and the messages. The
-// maker, the saved result page share it. saved tells the message list that counts may be old. Give it a key that
-// changes with the result, so its choices start again for a new result.
-export function DqResult({ result, saved }: { result: Result; saved: boolean }) {
+// saved tells the message list that counts may be old. allowMessages enables raw stored record inspection (admin only).
+// Give it a key that changes with the result, so its choices start again for a new result.
+export function DqResult({
+  result,
+  saved,
+  allowMessages = false,
+}: {
+  result: Result;
+  saved: boolean;
+  allowMessages?: boolean;
+}) {
   const [mode, setMode] = useState<"count" | "percent">("count");
   const [chartField, setChartField] = useState<string | null>(null);
   const [showMessages, setShowMessages] = useState(false);
@@ -75,11 +83,13 @@ export function DqResult({ result, saved }: { result: Result; saved: boolean }) 
               items={items}
               mode={mode}
               field={chartField}
-              selected={filter.bucket?.label ?? null}
-              onSelect={pickBucket}
+              selected={allowMessages ? (filter.bucket?.label ?? null) : null}
+              onSelect={allowMessages ? pickBucket : undefined}
             />
             <DqLegend />
-            <p className="hint">Each column is one {result.bucket}. Click a column to list its messages.</p>
+            <p className="hint">
+              Each column is one {result.bucket}.{allowMessages ? " Click a column to list its messages." : ""}
+            </p>
           </>
         )}
       </section>
@@ -90,27 +100,29 @@ export function DqResult({ result, saved }: { result: Result; saved: boolean }) 
 
       <section className="panel">
         <h2>Problems found</h2>
-        <DqProblems result={result} onPick={pickField} />
+        <DqProblems result={result} onPick={allowMessages ? pickField : undefined} />
       </section>
 
       <section className="panel">
         <h2>Per field</h2>
-        <DqFields fields={result.fields} onPick={pickField} />
+        <DqFields fields={result.fields} onPick={allowMessages ? pickField : undefined} />
       </section>
 
-      <section className="panel" ref={messagesRef}>
-        <div className="panel-head">
-          <h2>Messages</h2>
-          <button className="btn quiet small" aria-expanded={showMessages} onClick={() => setShowMessages(!showMessages)}>
-            {showMessages ? "Hide messages" : "Show messages"}
-          </button>
-        </div>
-        {showMessages ? (
-          <DqMessages result={result} definition={result.definition} filter={filter} saved={saved} onFilter={setFilter} />
-        ) : (
-          <p className="hint">The list of messages loads when you open it.</p>
-        )}
-      </section>
+      {allowMessages && (
+        <section className="panel" ref={messagesRef}>
+          <div className="panel-head">
+            <h2>Messages</h2>
+            <button className="btn quiet small" aria-expanded={showMessages} onClick={() => setShowMessages(!showMessages)}>
+              {showMessages ? "Hide messages" : "Show messages"}
+            </button>
+          </div>
+          {showMessages ? (
+            <DqMessages result={result} definition={result.definition} filter={filter} saved={saved} onFilter={setFilter} />
+          ) : (
+            <p className="hint">The list of messages loads when you open it.</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

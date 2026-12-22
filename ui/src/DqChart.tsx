@@ -23,8 +23,8 @@ function stackPath(x0: number, x1: number, y0: number, y1: number): string {
   return `M${x0},${y0} V${y1} H${x1} V${y0} Z`;
 }
 
-// DqChart draws one stacked column per time bucket, in count or in percent of the column. Clicking a column
-// selects it (selected is its label); an empty column cannot be selected.
+// DqChart draws one stacked column per time bucket, in count or in percent of the column. When onSelect is given,
+// clicking a column selects it; an empty column cannot be selected.
 export function DqChart({
   items,
   mode,
@@ -36,7 +36,7 @@ export function DqChart({
   mode: "count" | "percent";
   field: string | null;
   selected: string | null;
-  onSelect: (item: FilledBucket) => void;
+  onSelect?: (item: FilledBucket) => void;
 }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -92,7 +92,7 @@ export function DqChart({
             const detail = STATUSES.map((s) => `${s.label} ${counts[s.key]} (${formatPercent(pct(counts[s.key], total))})`).join(", ");
             const show = () => setTip({ x: cx(i), y: y(total === 0 ? 0 : mode === "percent" ? 100 : total), item });
             const pick = () => {
-              if (!item.empty) onSelect(item);
+              if (onSelect && !item.empty) onSelect(item);
             };
             return (
               <rect
@@ -103,10 +103,10 @@ export function DqChart({
                 width={band}
                 height={plotHeight}
                 tabIndex={0}
-                role="button"
+                role={onSelect ? "button" : undefined}
                 aria-label={`${item.label}: ${total} ${field === null ? "messages" : "values"}. ${detail}`}
-                aria-pressed={item.label === selected}
-                style={{ cursor: item.empty ? "default" : "pointer" }}
+                aria-pressed={onSelect ? item.label === selected : undefined}
+                style={{ cursor: onSelect && !item.empty ? "pointer" : "default" }}
                 onMouseEnter={show}
                 onFocus={show}
                 onMouseLeave={() => setTip(null)}

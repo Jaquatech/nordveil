@@ -73,20 +73,21 @@ func (s *Server) apiRoutes() []apiRoute {
 		{"GET /api/dashboards/{id}", everyRole, s.getDashboard},
 		{"PUT /api/dashboards/{id}", builderRoles, s.updateDashboard},
 		{"DELETE /api/dashboards/{id}", builderRoles, s.deleteDashboard},
-		// The anonymization check: counts only, except /records, which returns stored records (see AGENTS.md).
-		{"GET /api/anon/labels", adminOnly, labelsRoute},
+		// The anonymization check: catalogue and saved run counts are readable by every role; running checks,
+		// templates and /records (stored records) are admin only (see AGENTS.md).
+		{"GET /api/anon/labels", everyRole, labelsRoute},
 		{"POST /api/anon/run", adminOnly, s.runAnonRoute},
 		{"POST /api/anon/records", adminOnly, s.recordsAnonRoute},
 		{"GET /api/anon/templates", adminOnly, s.listTemplates},
 		{"POST /api/anon/templates", adminOnly, s.createTemplate},
 		{"PUT /api/anon/templates/{id}", adminOnly, s.updateTemplate},
 		{"DELETE /api/anon/templates/{id}", adminOnly, s.deleteTemplate},
-		{"GET /api/anon/runs", adminOnly, s.listRuns},
+		{"GET /api/anon/runs", everyRole, s.listRuns},
 		{"POST /api/anon/runs", adminOnly, s.createRun},
-		{"GET /api/anon/runs/{id}", adminOnly, s.getRun},
+		{"GET /api/anon/runs/{id}", everyRole, s.getRun},
 		{"DELETE /api/anon/runs/{id}", adminOnly, s.deleteRun},
-		// The data quality check: counts only, except /records (stored records) and /suggest (distinct values of
-		// reportable fields); see AGENTS.md.
+		// The data quality check: saved run counts are readable by every role; running checks, templates,
+		// /records (stored records) and /suggest are admin only (see AGENTS.md).
 		{"POST /api/dq/run", adminOnly, s.runDQRoute},
 		{"POST /api/dq/records", adminOnly, s.recordsDQRoute},
 		{"POST /api/dq/suggest", adminOnly, s.suggestDQRoute},
@@ -94,9 +95,9 @@ func (s *Server) apiRoutes() []apiRoute {
 		{"POST /api/dq/templates", adminOnly, s.createDQTemplate},
 		{"PUT /api/dq/templates/{id}", adminOnly, s.updateDQTemplate},
 		{"DELETE /api/dq/templates/{id}", adminOnly, s.deleteDQTemplate},
-		{"GET /api/dq/runs", adminOnly, s.listDQRuns},
+		{"GET /api/dq/runs", everyRole, s.listDQRuns},
 		{"POST /api/dq/runs", adminOnly, s.createDQRun},
-		{"GET /api/dq/runs/{id}", adminOnly, s.getDQRun},
+		{"GET /api/dq/runs/{id}", everyRole, s.getDQRun},
 		{"DELETE /api/dq/runs/{id}", adminOnly, s.deleteDQRun},
 		// Configuration package: definitions only, no users, tokens or data.
 		{"GET /api/config/export", adminOnly, s.exportConfig},

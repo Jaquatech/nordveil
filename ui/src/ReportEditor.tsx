@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, errorText, type Api, type MeasureOp, type SavedReport } from "./api";
-import { ErrorText, go } from "./common";
+import { api, errorText, type Api, type MeasureOp, type SavedDashboard, type SavedReport } from "./api";
+import { ErrorText, go, notifyNav } from "./common";
+import { knownGroups } from "./groupModel";
 import { ReportControls } from "./ReportControls";
 import type { PreviewView } from "./ReportOutput";
 import { ReportPreview } from "./ReportPreview";
@@ -29,6 +30,8 @@ const OPERATION: Record<MeasureOp, string> = {
 // ReportEditor builds one report: controls on the left, the live preview on the right. id is null for a new report.
 export function ReportEditor({ id }: { id: number | null }) {
   const [apis, setApis] = useState<Api[] | null>(null);
+  const [reports, setReports] = useState<SavedReport[]>([]);
+  const [dashboards, setDashboards] = useState<SavedDashboard[]>([]);
   const [form, setForm] = useState<Form | null>(null);
   const [loadError, setLoadError] = useState("");
   const [auto, setAuto] = useState(false);
@@ -40,16 +43,17 @@ export function ReportEditor({ id }: { id: number | null }) {
 
   useEffect(() => {
     let current = true;
-    const saved: Promise<SavedReport[]> = id === null ? Promise.resolve([]) : api.listReports();
-    Promise.all([api.listApis(), saved]).then(
-      ([list, reports]) => {
+    Promise.all([api.listApis(), api.listReports(), api.listDashboards()]).then(
+      ([list, savedReports, savedDashboards]) => {
         if (!current) return;
         setApis(list);
+        setReports(savedReports);
+        setDashboards(savedDashboards);
         if (id === null) {
           setForm(newForm(list));
           return;
         }
-        const found = reports.find((r) => r.id === id);
+        const found = savedReports.find((r) => r.id === id);
         if (!found) {
           setLoadError("No report with this id.");
           return;
@@ -112,9 +116,11 @@ export function ReportEditor({ id }: { id: number | null }) {
     try {
       if (id === null) {
         const created = await api.createReport(name, def);
+        notifyNav();
         go(`#/reports/${created.id}`);
       } else {
         await api.updateReport(id, name, def);
+        notifyNav();
         setStatus("Changes saved.");
       }
     } catch (err) {
@@ -130,6 +136,7 @@ export function ReportEditor({ id }: { id: number | null }) {
     setError("");
     try {
       await api.deleteReport(id);
+      notifyNav();
       go("#/reports");
     } catch (err) {
       setError(errorText(err));
@@ -144,6 +151,13 @@ export function ReportEditor({ id }: { id: number | null }) {
         <div>
           <h1>{id === null ? "New report" : name || "Report"}</h1>
         </div>
+        {id !== null && (
+          <div className="actions">
+            <a className="btn quiet" href={`#/reports/${id}`}>
+              View report
+            </a>
+          </div>
+        )}
       </header>
       <ErrorText message={error} />
       <div className="editor">
@@ -152,6 +166,7 @@ export function ReportEditor({ id }: { id: number | null }) {
             form={form}
             apis={apis}
             fields={fields}
+            groups={knownGroups(reports, dashboards, apis)}
             auto={auto}
             everyMs={everyMs}
             onChange={setForm}

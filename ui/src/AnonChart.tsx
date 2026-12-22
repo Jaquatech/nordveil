@@ -33,7 +33,7 @@ function stackPath(x0: number, x1: number, y0: number, y1: number): string {
 }
 
 // AnonChart draws one stacked column per time bucket: the four statuses, in count or in percent of the column.
-// Clicking a column selects it (selected is its label); an empty column cannot be selected.
+// Clicking a column selects it when onSelect is given; an empty column cannot be selected.
 export function AnonChart({
   items,
   mode,
@@ -45,7 +45,7 @@ export function AnonChart({
   mode: "count" | "percent";
   field: string | null;
   selected: string | null;
-  onSelect: (item: FilledBucket) => void;
+  onSelect?: (item: FilledBucket) => void;
 }) {
   const { ref, width } = useWidth<HTMLDivElement>();
   const [tip, setTip] = useState<Tip | null>(null);
@@ -104,7 +104,7 @@ export function AnonChart({
             const detail = STATUSES.map((s) => `${s.label} ${counts[s.key]} (${formatPercent(pct(counts[s.key], total))})`).join(", ");
             const show = () => setTip({ x: cx(i), y: y(total === 0 ? 0 : mode === "percent" ? 100 : total), item });
             const pick = () => {
-              if (!item.empty) onSelect(item);
+              if (onSelect && !item.empty) onSelect(item);
             };
             return (
               <rect
@@ -115,10 +115,10 @@ export function AnonChart({
                 width={band}
                 height={plotHeight}
                 tabIndex={0}
-                role="button"
+                role={onSelect ? "button" : undefined}
                 aria-label={`${item.label}: ${total} messages. ${detail}`}
-                aria-pressed={item.label === selected}
-                style={{ cursor: item.empty ? "default" : "pointer" }}
+                aria-pressed={onSelect ? item.label === selected : undefined}
+                style={{ cursor: onSelect && !item.empty ? "pointer" : "default" }}
                 onMouseEnter={show}
                 onFocus={show}
                 onMouseLeave={() => setTip(null)}

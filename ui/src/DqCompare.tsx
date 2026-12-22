@@ -24,7 +24,7 @@ function Cell({ counts, status }: { counts: DqCounts; status: DqRecordStatus }) 
 
 // DqCompare puts two saved results side by side: the record statuses, and the share of invalid values per field
 // the two have in common.
-export function DqCompare({ a, b }: { a: number; b: number }) {
+export function DqCompare({ a, b, backHref = "#/dq" }: { a: number; b: number; backHref?: string }) {
   const [pair, setPair] = useState<[DqSaved, DqSaved] | null>(null);
   const [error, setError] = useState("");
 
@@ -48,7 +48,9 @@ export function DqCompare({ a, b }: { a: number; b: number }) {
       <div>
         <h1>Compare results</h1>
         <p className="sub">
-          <a className="btn quiet small" href="#/dq">Back to data quality</a>
+          <a className="btn quiet small" href={backHref}>
+            {backHref === "#/dq-reports" ? "Back to data quality reports" : "Back to data quality"}
+          </a>
         </p>
       </div>
     </header>

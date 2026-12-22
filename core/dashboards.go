@@ -27,6 +27,7 @@ var (
 // dashboardDef is what a dashboard shows: how often its tiles reload, its saved date range and the tiles in order.
 // Override applies the range to every report, not only the reports that follow the dashboard.
 type dashboardDef struct {
+	Group          string          `json:"group,omitempty"`
 	Description    string          `json:"description,omitempty"`
 	RefreshSeconds int             `json:"refreshSeconds"`
 	Range          *dashboardRange `json:"range"`
@@ -109,8 +110,11 @@ func scanDashboard(row pgx.Row) (savedDashboard, error) {
 	return d, err
 }
 
-// checkDashboardDef checks the shape of a definition: description, refresh interval, tile count, widths and accents.
+// checkDashboardDef checks the shape of a definition: group, description, refresh interval, tile count, widths and accents.
 func checkDashboardDef(def dashboardDef) error {
+	if utf8.RuneCountInString(def.Group) > 100 || strings.ContainsRune(def.Group, 0) {
+		return badReport("group must be at most 100 characters")
+	}
 	if utf8.RuneCountInString(def.Description) > 200 || strings.ContainsRune(def.Description, 0) {
 		return badReport("description must be at most 200 characters")
 	}
@@ -174,6 +178,7 @@ func (s *Server) checkDashboardBody(w http.ResponseWriter, r *http.Request) (das
 		return in, nil, false
 	}
 	in.Name = name
+	in.Definition.Group = strings.TrimSpace(in.Definition.Group)
 	in.Definition.Description = strings.TrimSpace(in.Definition.Description)
 	if in.Definition.Tiles == nil {
 		in.Definition.Tiles = []tile{}

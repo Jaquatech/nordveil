@@ -1,88 +1,84 @@
-import { Fragment, useState, type ReactNode } from "react";
-import { api, errorText, type Account } from "./api";
-import { ChangePassword } from "./ChangePassword";
-import { ErrorText } from "./common";
-import { isAdmin } from "./session";
+import { Fragment, type ReactNode } from "react";
+import type { Account } from "./api";
+import { UserMenu } from "./UserMenu";
+import { UserSidebar } from "./UserSidebar";
 
-export type Section = "dashboards" | "reports" | "apis" | "anon" | "dq" | "users" | "settings";
+export type Section =
+  | "dashboards"
+  | "reports"
+  | "anon-reports"
+  | "dq-reports"
+  | "profile"
+  | "apis"
+  | "anon"
+  | "dq"
+  | "users"
+  | "settings";
 
-// Shell is the signed-in frame: sidebar with the navigation for the role and the account, and the page.
-// section is the current part of the navigation.
+// Shell is the signed-in frame: separate user (reporting) sidebar vs admin sidebar, plus topbar with profile menu.
 export function Shell({
   account,
+  mode,
   section,
+  activeHref,
   onSignedOut,
   children,
 }: {
   account: Account;
+  mode: "user" | "admin";
   section: Section;
+  activeHref: string;
   onSignedOut: () => void;
   children: ReactNode;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function signOut() {
-    setBusy(true);
-    setError("");
-    try {
-      await api.logout();
-      onSignedOut();
-    } catch (err) {
-      setError(errorText(err));
-      setBusy(false);
-    }
-  }
-
-  // Admins see everything; reporters and viewers see dashboards and reports only.
-  const items: { section: Section; href: string; label: string; group?: string }[] = [
-    { section: "dashboards", href: "#/dashboards", label: "Dashboards" },
-    { section: "reports", href: "#/reports", label: "Reports" },
-    ...(isAdmin(account.role)
-      ? [
-          { section: "apis" as const, href: "#/apis", label: "APIs" },
-          { section: "anon" as const, href: "#/anon", label: "Anonymization" },
-          { section: "dq" as const, href: "#/dq", label: "Data quality" },
-          { section: "users" as const, href: "#/users", label: "Users", group: "Platform" },
-          { section: "settings" as const, href: "#/settings", label: "Settings" },
-        ]
-      : []),
+  const adminItems: { section: Section; href: string; label: string; group?: string }[] = [
+    { section: "apis", href: "#/apis", label: "APIs" },
+    { section: "anon", href: "#/anon", label: "Anonymization" },
+    { section: "dq", href: "#/dq", label: "Data quality" },
+    { section: "users", href: "#/users", label: "Users", group: "Platform" },
+    { section: "settings", href: "#/settings", label: "Settings" },
   ];
 
   return (
     <div className="shell">
-      <aside className="side">
-        <a className="brand" href="#/dashboards">
+      <aside className={mode === "admin" ? "side side-admin" : "side"}>
+        <a className="brand" href={mode === "admin" ? "#/apis" : "#/dashboards"}>
           <img src="/favicon.svg" alt="" />
-          Nordveil
+          <span>Nordveil</span>
+          {mode === "admin" && <span className="badge draft brand-badge">Admin</span>}
         </a>
-        <nav className="nav">
-          {items.map((item) => (
-            <Fragment key={item.section}>
-              {item.group && <span className="nav-group">{item.group}</span>}
-              <a
-                href={item.href}
-                className={section === item.section ? "on" : undefined}
-                aria-current={section === item.section ? "page" : undefined}
-              >
-                {item.label}
-              </a>
-            </Fragment>
-          ))}
-        </nav>
-        <div className="side-foot">
-          <span>{account.username}</span>
-          <span className="hint">{ROLE_NAME[account.role]}</span>
-          <ChangePassword />
-          <button className="btn quiet small" onClick={signOut} disabled={busy}>
-            Sign out
-          </button>
-          <ErrorText message={error} />
-        </div>
+
+        {mode === "admin" ? (
+          <nav className="nav" aria-label="Administration navigation">
+            <a href="#/dashboards" className="back-link">
+              ← Back to reporting
+            </a>
+            {adminItems.map((item) => (
+              <Fragment key={item.section}>
+                {item.group && <span className="nav-group">{item.group}</span>}
+                <a
+                  href={item.href}
+                  className={section === item.section ? "on" : undefined}
+                  aria-current={section === item.section ? "page" : undefined}
+                >
+                  {item.label}
+                </a>
+              </Fragment>
+            ))}
+          </nav>
+        ) : (
+          <UserSidebar activeHref={activeHref} section={section} />
+        )}
       </aside>
-      <main className="main">{children}</main>
+      <div className="shell-body">
+        <header className="topbar">
+          <div className="topbar-left">
+            {mode === "admin" && <span className="badge">Administration</span>}
+          </div>
+          <UserMenu account={account} mode={mode} onSignedOut={onSignedOut} />
+        </header>
+        <main className="main">{children}</main>
+      </div>
     </div>
   );
 }
-
-const ROLE_NAME: Record<Account["role"], string> = { admin: "Admin", reporter: "Reporter", viewer: "Viewer" };

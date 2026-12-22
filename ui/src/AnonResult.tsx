@@ -10,9 +10,17 @@ import { useCatalogue } from "./useCatalogue";
 
 // AnonResult is the result area of a check: headline, possible leaks, per field and the
 // messages. The maker, the
-// saved result page and the compare page share it. saved tells the message list that counts may be old.
+// saved tells the message list that counts may be old. allowMessages enables raw stored message inspection (admin only).
 // Give it a key that changes with the result, so its choices start again for a new result.
-export function AnonResult({ result, saved }: { result: Result; saved: boolean }) {
+export function AnonResult({
+  result,
+  saved,
+  allowMessages = false,
+}: {
+  result: Result;
+  saved: boolean;
+  allowMessages?: boolean;
+}) {
   const [mode, setMode] = useState<"count" | "percent">("count");
   const [chartField, setChartField] = useState<string | null>(null);
   const [showMessages, setShowMessages] = useState(false);
@@ -79,11 +87,13 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
               items={items}
               mode={mode}
               field={chartField}
-              selected={filter.bucket?.label ?? null}
-              onSelect={pickBucket}
+              selected={allowMessages ? (filter.bucket?.label ?? null) : null}
+              onSelect={allowMessages ? pickBucket : undefined}
             />
             <AnonLegend />
-            <p className="hint">Each column is one {result.bucket}. Click a column to list its messages.</p>
+            <p className="hint">
+              Each column is one {result.bucket}.{allowMessages ? " Click a column to list its messages." : ""}
+            </p>
           </>
         )}
       </section>
@@ -99,28 +109,30 @@ export function AnonResult({ result, saved }: { result: Result; saved: boolean }
 
       <section className="panel">
         <h2>Per field</h2>
-        <AnonFields fields={result.fields} onPick={pickField} />
+        <AnonFields fields={result.fields} onPick={allowMessages ? pickField : undefined} />
       </section>
 
-      <section className="panel" ref={messagesRef}>
-        <div className="panel-head">
-          <h2>Messages</h2>
-          <button className="btn quiet small" aria-expanded={showMessages} onClick={() => setShowMessages(!showMessages)}>
-            {showMessages ? "Hide messages" : "Show messages"}
-          </button>
-        </div>
-        {showMessages ? (
-          <AnonMessages
-            result={result}
-            definition={result.definition}
-            filter={filter}
-            saved={saved}
-            onFilter={setFilter}
-          />
-        ) : (
-          <p className="hint">The list of messages loads when you open it.</p>
-        )}
-      </section>
+      {allowMessages && (
+        <section className="panel" ref={messagesRef}>
+          <div className="panel-head">
+            <h2>Messages</h2>
+            <button className="btn quiet small" aria-expanded={showMessages} onClick={() => setShowMessages(!showMessages)}>
+              {showMessages ? "Hide messages" : "Show messages"}
+            </button>
+          </div>
+          {showMessages ? (
+            <AnonMessages
+              result={result}
+              definition={result.definition}
+              filter={filter}
+              saved={saved}
+              onFilter={setFilter}
+            />
+          ) : (
+            <p className="hint">The list of messages loads when you open it.</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }

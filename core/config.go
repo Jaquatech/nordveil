@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Jaquatech/nordveil/internal/schema"
@@ -142,6 +143,9 @@ func planImport(pkg configPackage, have configState, now time.Time) (*configPlan
 		if err == nil {
 			err = json.Unmarshal(r.Definition, &def)
 		}
+		if err == nil {
+			def.Group = strings.TrimSpace(def.Group)
+		}
 		if err == nil && def.API != r.API {
 			err = badReport("the definition names another API")
 		}
@@ -166,6 +170,7 @@ func planImport(pkg configPackage, have configState, now time.Time) (*configPlan
 			continue
 		}
 		_, err := cleanName(d.Name)
+		d.Definition.Group = strings.TrimSpace(d.Definition.Group)
 		if err == nil {
 			err = checkDashboardDef(d.Definition)
 		}

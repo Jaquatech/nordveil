@@ -2,13 +2,13 @@ import type { AnonResult, AnonStatus } from "./api";
 import { formatPercent, pct, STATUSES, sumCounts } from "./anonModel";
 import { StatusBar } from "./AnonSummary";
 
-// AnonFields is the "Per field" table. Clicking a count lists the messages with that status for that field.
+// AnonFields is the "Per field" table. When onPick is given, clicking a count lists the messages with that status.
 export function AnonFields({
   fields,
   onPick,
 }: {
   fields: AnonResult["fields"];
-  onPick: (field: string, status: AnonStatus) => void;
+  onPick?: (field: string, status: AnonStatus) => void;
 }) {
   return (
     <div className="scroll">
@@ -30,14 +30,18 @@ export function AnonFields({
                 <td className="mono">{f.name}</td>
                 {STATUSES.map((s) => (
                   <td key={s.key}>
-                    <button
-                      className="linkbtn"
-                      disabled={f[s.key] === 0}
-                      onClick={() => onPick(f.name, s.key)}
-                      aria-label={`List ${s.label} messages for ${f.name}`}
-                    >
-                      {f[s.key].toLocaleString()}
-                    </button>{" "}
+                    {onPick ? (
+                      <button
+                        className="linkbtn"
+                        disabled={f[s.key] === 0}
+                        onClick={() => onPick(f.name, s.key)}
+                        aria-label={`List ${s.label} messages for ${f.name}`}
+                      >
+                        {f[s.key].toLocaleString()}
+                      </button>
+                    ) : (
+                      f[s.key].toLocaleString()
+                    )}{" "}
                     <span className="hint">{formatPercent(pct(f[s.key], total))}</span>
                   </td>
                 ))}

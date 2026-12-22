@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { api, errorText, type SavedDashboard } from "./api";
+import { api, errorText, type Api, type SavedDashboard, type SavedReport } from "./api";
 import { ErrorText, go } from "./common";
 import { rangeText, REFRESH_OPTIONS } from "./dashboardModel";
 import { formatReceived } from "./format";
+import { effectiveDashboardGroup } from "./groupModel";
 import { canBuild, useSession } from "./session";
 
 function refreshLabel(seconds: number): string {
@@ -13,13 +14,18 @@ function refreshLabel(seconds: number): string {
 export function DashboardsPage() {
   const build = canBuild(useSession().role);
   const [dashboards, setDashboards] = useState<SavedDashboard[] | null>(null);
+  const [reports, setReports] = useState<SavedReport[]>([]);
+  const [apis, setApis] = useState<Api[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let current = true;
-    api.listDashboards().then(
-      (list) => {
-        if (current) setDashboards(list);
+    Promise.all([api.listDashboards(), api.listReports(), api.listApis()]).then(
+      ([list, reportList, apiList]) => {
+        if (!current) return;
+        setDashboards(list);
+        setReports(reportList);
+        setApis(apiList);
       },
       (err: unknown) => {
         if (current) setError(errorText(err));
@@ -71,6 +77,7 @@ export function DashboardsPage() {
               <thead>
                 <tr>
                   <th>Name</th>
+                  <th>Group</th>
                   <th>Tiles</th>
                   <th>Default range</th>
                   <th>Refresh</th>
@@ -87,6 +94,7 @@ export function DashboardsPage() {
                       </a>
                       {d.definition.description && <div className="hint">{d.definition.description}</div>}
                     </td>
+                    <td>{effectiveDashboardGroup(d, reports, apis)}</td>
                     <td>{d.definition.tiles.length}</td>
                     <td>{rangeText(d.definition.range ?? null)}</td>
                     <td>

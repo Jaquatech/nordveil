@@ -66,3 +66,10 @@ export function Toggle({
 export function go(hash: string): void {
   window.location.hash = hash;
 }
+
+// NAV_EVENT tells the user-side sidebar to refresh its saved dashboards, reports and check lists.
+export const NAV_EVENT = "nordveil:nav";
+
+export function notifyNav(): void {
+  window.dispatchEvent(new Event(NAV_EVENT));
+}

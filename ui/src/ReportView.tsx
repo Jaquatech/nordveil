@@ -3,10 +3,12 @@ import { api, errorText, type Api, type SavedReport } from "./api";
 import { ErrorText } from "./common";
 import { savedView } from "./ReportOutput";
 import { ReportPreview } from "./ReportPreview";
+import { canBuild, useSession } from "./session";
 
-// ReportView shows one saved report as it is saved, read only, for every role. It has no editor and no changes.
+// ReportView shows one saved report as it is saved, read only, for every role. Builders see an Edit button.
 // It runs through the saved report's run route, so a viewer gets the aggregates and no sample records.
 export function ReportView({ id }: { id: number }) {
+  const build = canBuild(useSession().role);
   const [report, setReport] = useState<SavedReport | null>(null);
   const [apis, setApis] = useState<Api[]>([]);
   const [loadError, setLoadError] = useState("");
@@ -53,6 +55,13 @@ export function ReportView({ id }: { id: number }) {
         <div>
           <h1>{report.name}</h1>
         </div>
+        {build && (
+          <div className="actions">
+            <a className="btn quiet small" href={`#/reports/${id}/edit`}>
+              Edit
+            </a>
+          </div>
+        )}
       </header>
       <ReportPreview
         query={String(id)}

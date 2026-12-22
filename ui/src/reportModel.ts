@@ -29,6 +29,7 @@ export interface FilterRow {
 export interface Form {
   name: string;
   api: string;
+  menuGroup: string; // "" for API default
   op: MeasureOp;
   measure: string; // "" for count
   group: string; // "" for none
@@ -133,6 +134,7 @@ export function newForm(apis: Api[]): Form {
     {
       name: "",
       api: "",
+      menuGroup: "",
       op: "count",
       measure: "",
       group: "",
@@ -193,6 +195,7 @@ export function formFromDef(name: string, def: ReportDef, fields: Field[]): Form
   return {
     name,
     api: def.api,
+    menuGroup: def.group ?? "",
     op: def.measure.op,
     measure: def.measure.field,
     group,
@@ -261,8 +264,10 @@ export function buildDef(form: Form, fields: Field[]): ReportDef | null {
     if (from !== null || to !== null) range = { field: form.range, from, to };
   }
 
+  const menuGroup = form.menuGroup.trim();
   return {
     api: form.api,
+    ...(menuGroup ? { group: menuGroup } : {}),
     tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
     measure: { op: form.op, field: form.op === "count" ? "" : form.measure },
     groupBy,

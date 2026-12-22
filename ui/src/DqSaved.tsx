@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type DqSaved as Saved } from "./api";
-import { ErrorText, go } from "./common";
+import { ErrorText, go, notifyNav } from "./common";
 import { DqResult } from "./DqResult";
 import { describeDef, setHandoff } from "./dqModel";
 import { formatReceived } from "./format";
+import { isAdmin, useSession } from "./session";
 
 // DqSaved shows one saved result: its counts as they were saved, and the check that made them.
-export function DqSaved({ id }: { id: number }) {
+// On the user side it is strictly read only (no raw message inspection, no run again or delete).
+export function DqSaved({ id, userSide = false }: { id: number; userSide?: boolean }) {
+  const admin = isAdmin(useSession().role);
+  const backHref = userSide ? "#/dq-reports" : "#/dq";
+  const backLabel = userSide ? "Back to data quality reports" : "Back to data quality";
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -49,6 +54,7 @@ export function DqSaved({ id }: { id: number }) {
   async function remove() {
     try {
       await api.deleteDqRun(id);
+      notifyNav();
       go("#/dq");
     } catch (err) {
       setError(errorText(err));
@@ -62,7 +68,7 @@ export function DqSaved({ id }: { id: number }) {
         <ErrorText message={error} />
         {error ? (
           <p>
-            <a className="btn quiet small" href="#/dq">Back to data quality</a>
+            <a className="btn quiet small" href={backHref}>{backLabel}</a>
           </p>
         ) : (
           <p className="hint">Loading…</p>
@@ -77,33 +83,41 @@ export function DqSaved({ id }: { id: number }) {
         <div>
           <h1>{saved.name}</h1>
           <p className="sub">
-            {saved.api} · saved {formatReceived(saved.createdAt)} · <a className="btn quiet small" href="#/dq">Back to data quality</a>
+            {saved.api} · saved {formatReceived(saved.createdAt)} · <a className="btn quiet small" href={backHref}>{backLabel}</a>
           </p>
         </div>
         <div className="actions">
-          <button className="btn" onClick={() => void runAgain()}>
-            Run again
-          </button>
-          {!confirming ? (
-            <button className="btn danger" onClick={() => setConfirming(true)}>
-              Delete report
+          {!userSide && (
+            <button className="btn" onClick={() => void runAgain()}>
+              Run again
             </button>
-          ) : (
-            <span className="actions">
-              <span>Delete this report?</span>
-              <button className="btn danger small" onClick={() => void remove()}>
-                Yes, delete
-              </button>
-              <button className="btn quiet small" onClick={() => setConfirming(false)}>
-                Cancel
-              </button>
-            </span>
           )}
+          {userSide && admin && (
+            <a className="btn quiet small" href={`#/dq/runs/${id}`}>
+              Open in Administration
+            </a>
+          )}
+          {!userSide &&
+            (!confirming ? (
+              <button className="btn danger" onClick={() => setConfirming(true)}>
+                Delete report
+              </button>
+            ) : (
+              <span className="actions">
+                <span>Delete this report?</span>
+                <button className="btn danger small" onClick={() => void remove()}>
+                  Yes, delete
+                </button>
+                <button className="btn quiet small" onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+              </span>
+            ))}
         </div>
       </header>
       <ErrorText message={error} />
       <p>Checked {describeDef(saved.definition)}.</p>
-      <DqResult result={saved.result} saved />
+      <DqResult result={saved.result} saved allowMessages={!userSide && admin} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Api, Bucket, Field, FilterOp, MeasureOp, RangeUnit } from "./api";
 import { Toggle } from "./common";
+import { GroupField } from "./GroupField";
 import {
   changeFilterField,
   chartOptions,
@@ -72,6 +73,7 @@ export function ReportControls({
   form,
   apis,
   fields,
+  groups,
   auto,
   everyMs,
   onChange,
@@ -81,6 +83,7 @@ export function ReportControls({
   form: Form;
   apis: Api[];
   fields: Field[];
+  groups: string[];
   auto: boolean;
   everyMs: number;
   onChange: (next: Form) => void;
@@ -125,6 +128,13 @@ export function ReportControls({
           </select>
         )}
       </div>
+
+      <GroupField
+        value={form.menuGroup}
+        defaultLabel={`Default (${apis.find((a) => a.slug === form.api)?.name || form.api || "API"})`}
+        groups={groups}
+        onChange={(menuGroup) => onChange({ ...form, menuGroup })}
+      />
 
       <label className="field">
         <span>Show</span>

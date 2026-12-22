@@ -3,11 +3,16 @@ import { api, errorText, type AnonSaved as Saved } from "./api";
 import { AnonResult } from "./AnonResult";
 import { AnonTagsButton } from "./AnonTagsButton";
 import { describeDef, setHandoff } from "./anonModel";
-import { ErrorText, go } from "./common";
+import { ErrorText, go, notifyNav } from "./common";
 import { formatReceived } from "./format";
+import { isAdmin, useSession } from "./session";
 
 // AnonSaved shows one saved result: its counts as they were saved, and the check that made them.
-export function AnonSaved({ id }: { id: number }) {
+// On the user side it is strictly read only (no raw message inspection, no run again or delete).
+export function AnonSaved({ id, userSide = false }: { id: number; userSide?: boolean }) {
+  const admin = isAdmin(useSession().role);
+  const backHref = userSide ? "#/anon-reports" : "#/anon";
+  const backLabel = userSide ? "Back to anonymization reports" : "Back to anonymization";
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -50,6 +55,7 @@ export function AnonSaved({ id }: { id: number }) {
   async function remove() {
     try {
       await api.deleteAnonRun(id);
+      notifyNav();
       go("#/anon");
     } catch (err) {
       setError(errorText(err));
@@ -63,7 +69,7 @@ export function AnonSaved({ id }: { id: number }) {
         <ErrorText message={error} />
         {error ? (
           <p>
-            <a className="btn quiet small" href="#/anon">Back to anonymization</a>
+            <a className="btn quiet small" href={backHref}>{backLabel}</a>
           </p>
         ) : (
           <p className="hint">Loading…</p>
@@ -78,34 +84,42 @@ export function AnonSaved({ id }: { id: number }) {
         <div>
           <h1>{saved.name}</h1>
           <p className="sub">
-            {saved.api} · saved {formatReceived(saved.createdAt)} · <a className="btn quiet small" href="#/anon">Back to anonymization</a>
+            {saved.api} · saved {formatReceived(saved.createdAt)} · <a className="btn quiet small" href={backHref}>{backLabel}</a>
           </p>
         </div>
         <div className="actions">
-          <button className="btn" onClick={() => void runAgain()}>
-            Run again
-          </button>
-          <AnonTagsButton result={saved.result} />
-          {!confirming ? (
-            <button className="btn danger" onClick={() => setConfirming(true)}>
-              Delete report
+          {!userSide && (
+            <button className="btn" onClick={() => void runAgain()}>
+              Run again
             </button>
-          ) : (
-            <span className="actions">
-              <span>Delete this report?</span>
-              <button className="btn danger small" onClick={() => void remove()}>
-                Yes, delete
-              </button>
-              <button className="btn quiet small" onClick={() => setConfirming(false)}>
-                Cancel
-              </button>
-            </span>
           )}
+          <AnonTagsButton result={saved.result} />
+          {userSide && admin && (
+            <a className="btn quiet small" href={`#/anon/runs/${id}`}>
+              Open in Administration
+            </a>
+          )}
+          {!userSide &&
+            (!confirming ? (
+              <button className="btn danger" onClick={() => setConfirming(true)}>
+                Delete report
+              </button>
+            ) : (
+              <span className="actions">
+                <span>Delete this report?</span>
+                <button className="btn danger small" onClick={() => void remove()}>
+                  Yes, delete
+                </button>
+                <button className="btn quiet small" onClick={() => setConfirming(false)}>
+                  Cancel
+                </button>
+              </span>
+            ))}
         </div>
       </header>
       <ErrorText message={error} />
       <p>Checked {describeDef(saved.definition)}.</p>
-      <AnonResult result={saved.result} saved />
+      <AnonResult result={saved.result} saved allowMessages={!userSide && admin} />
     </>
   );
 }

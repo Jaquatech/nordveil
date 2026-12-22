@@ -3,14 +3,14 @@ import { formatPercent, pct } from "./anonModel";
 import { checkLabel, checkSentence, MISSING_SENTENCE, problemRows, STATUSES, sumCounts } from "./dqModel";
 import { StatusBar } from "./DqSummary";
 
-// DqProblems is "Problems found": each failed check per field with a plain sentence. Clicking a count lists the
-// messages (a failed check is an invalid value; a missing one is required missing).
+// DqProblems is "Problems found": each failed check per field with a plain sentence. When onPick is given, clicking
+// a count lists the messages (a failed check is an invalid value; a missing one is required missing).
 export function DqProblems({
   result,
   onPick,
 }: {
   result: DqResult;
-  onPick: (field: string, status: DqRecordStatus) => void;
+  onPick?: (field: string, status: DqRecordStatus) => void;
 }) {
   const rows = problemRows(result);
   if (rows.length === 0) return <p className="hint">No problems found.</p>;
@@ -33,13 +33,17 @@ export function DqProblems({
                 {p.check === "missing" ? MISSING_SENTENCE : checkSentence(p.check)}
               </td>
               <td>
-                <button
-                  className="linkbtn"
-                  onClick={() => onPick(p.field, p.check === "missing" ? "missing" : "invalid")}
-                  aria-label={`List messages: ${p.field}, ${p.check}`}
-                >
-                  {p.count.toLocaleString()}
-                </button>{" "}
+                {onPick ? (
+                  <button
+                    className="linkbtn"
+                    onClick={() => onPick(p.field, p.check === "missing" ? "missing" : "invalid")}
+                    aria-label={`List messages: ${p.field}, ${p.check}`}
+                  >
+                    {p.count.toLocaleString()}
+                  </button>
+                ) : (
+                  p.count.toLocaleString()
+                )}{" "}
                 <span className="hint">{formatPercent(pct(p.count, p.total))}</span>
               </td>
             </tr>
@@ -50,14 +54,14 @@ export function DqProblems({
   );
 }
 
-// DqFields is the "Per field" table. Clicking a count lists the messages with that status for that field. Skipped
-// values are not listed: they have no status of their own in a message.
+// DqFields is the "Per field" table. When onPick is given, clicking a count lists the messages with that status.
+// Skipped values are not listed: they have no status of their own in a message.
 export function DqFields({
   fields,
   onPick,
 }: {
   fields: DqResult["fields"];
-  onPick: (field: string, status: DqRecordStatus) => void;
+  onPick?: (field: string, status: DqRecordStatus) => void;
 }) {
   return (
     <div className="scroll">
@@ -79,8 +83,8 @@ export function DqFields({
                 <td className="mono">{f.name}</td>
                 {STATUSES.map((s) => (
                   <td key={s.key}>
-                    {s.key === "skipped" ? (
-                      f.skipped.toLocaleString()
+                    {s.key === "skipped" || !onPick ? (
+                      f[s.key].toLocaleString()
                     ) : (
                       <button
                         className="linkbtn"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errorText, type AnonRunSummary, type AnonTemplate } from "./api";
-import { ErrorText, go } from "./common";
+import { ErrorText, go, notifyNav } from "./common";
 import { formatReceived } from "./format";
 import { formatPercent, pct, setHandoff } from "./anonModel";
 
@@ -37,6 +37,7 @@ export function AnonPage() {
         setTemplates((list) => (list ?? []).filter((t) => t.id !== id));
       } else {
         await api.deleteAnonRun(id);
+        notifyNav();
         setRuns((list) => (list ?? []).filter((r) => r.id !== id));
         setPicked((p) => p.filter((x) => x !== id));
       }

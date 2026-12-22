@@ -174,7 +174,8 @@ export const api = {
     signal?: AbortSignal,
   ) => request<FeedResult>("POST", "/api/dashboards/feed", body, signal),
   deleteDashboard: (id: number) => request<void>("DELETE", `/api/dashboards/${id}`),
-  // The anonymization check (admin only). Everything returns counts, except anonRecords: it returns stored messages.
+  // The anonymization check. Saved runs and labels are readable by every role (counts only); running checks,
+  // templates and anonRecords (stored messages) are admin only.
   runAnon: (body: AnonDef | AnonTemplateRun, signal?: AbortSignal) =>
     request<AnonResult>("POST", "/api/anon/run", body, signal),
   anonRecords: (body: AnonRecordsBody, signal?: AbortSignal) =>
@@ -195,7 +196,8 @@ export const api = {
     request<{ id: number }>("POST", "/api/anon/runs", { name, templateId, definition }),
   getAnonRun: (id: number) => request<AnonSaved>("GET", `/api/anon/runs/${id}`),
   deleteAnonRun: (id: number) => request<void>("DELETE", `/api/anon/runs/${id}`),
-  // The data quality check (admin only). dqRecords returns stored records; the rest returns counts and rules.
+  // The data quality check. Saved runs are readable by every role (counts only); running checks, templates,
+  // dqSuggest and dqRecords (stored records) are admin only.
   runDq: (body: DqDef, signal?: AbortSignal) => request<DqResult>("POST", "/api/dq/run", body, signal),
   dqRecords: (body: DqRecordsBody, signal?: AbortSignal) =>
     request<{ total: number; records: DqRecord[] }>("POST", "/api/dq/records", body, signal),
@@ -523,6 +525,7 @@ export interface DashboardRange {
 }
 
 export interface DashboardDef {
+  group?: string;
   description?: string;
   refreshSeconds: number; // 0 is off
   range: DashboardRange | null;
@@ -562,6 +565,7 @@ export interface RangeDef {
 
 export interface ReportDef {
   api: string;
+  group?: string;
   tz: string;
   measure: { op: MeasureOp; field: string };
   groupBy: { field: string; bucket?: Bucket } | null;

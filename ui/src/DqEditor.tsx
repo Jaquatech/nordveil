@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, errorText, type Api, type DqResult as Result } from "./api";
 import { NamePrompt } from "./AnonEditor";
-import { ErrorText, go } from "./common";
+import { ErrorText, go, notifyNav } from "./common";
 import { DqControls } from "./DqControls";
 import { DqGuide } from "./DqGuide";
 import { DqResult } from "./DqResult";
@@ -162,6 +162,7 @@ export function DqEditor({ templateId, initialApi }: { templateId: number | null
     setError("");
     try {
       const saved = await api.saveDqRun(name, templateId, result.definition);
+      notifyNav();
       setAsking(null);
       setStatus({ text: "Results saved.", href: `#/dq/runs/${saved.id}` });
     } catch (err) {
@@ -245,7 +246,7 @@ export function DqEditor({ templateId, initialApi }: { templateId: number | null
         <div className="preview">
           <DqGuide />
           {result ? (
-            <DqResult key={result.ranAt + result.total} result={result} saved={false} />
+            <DqResult key={result.ranAt + result.total} result={result} saved={false} allowMessages />
           ) : (
             <section className="panel">
               <div className="empty">

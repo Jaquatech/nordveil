@@ -409,6 +409,7 @@ func (s *Server) checkReportBody(w http.ResponseWriter, r *http.Request) (report
 		return in, nil, false
 	}
 	in.Name = name
+	in.Definition.Group = strings.TrimSpace(in.Definition.Group)
 	if _, err := s.planReport(r.Context(), in.Definition); err != nil {
 		reportFailure(w, "check report", err)
 		return in, nil, false

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Jaquatech/nordveil/internal/schema"
 	_ "time/tzdata" // report time zones must work on Windows and in minimal images
@@ -37,6 +38,7 @@ var (
 // reportDef is a report definition, as sent to the query route and stored with a saved report.
 type reportDef struct {
 	API     string      `json:"api"`
+	Group   string      `json:"group,omitempty"`
 	TZ      string      `json:"tz"`
 	Measure measureDef  `json:"measure"`
 	GroupBy *groupDef   `json:"groupBy"`
@@ -400,6 +402,9 @@ func buildReport(def reportDef, released []schema.Field) (*reportPlan, error) {
 
 // buildReportAt is buildReport with the time of the run given, so a "last" range can be tested.
 func buildReportAt(def reportDef, released []schema.Field, now time.Time) (*reportPlan, error) {
+	if utf8.RuneCountInString(def.Group) > 100 || strings.ContainsRune(def.Group, 0) {
+		return nil, badReport("group must be at most 100 characters")
+	}
 	if len(released) == 0 {
 		return nil, badReport("the API has no release yet")
 	}

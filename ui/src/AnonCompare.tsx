@@ -21,7 +21,7 @@ function Cell({ counts, status }: { counts: AnonCounts; status: AnonStatus }) {
 
 // AnonCompare puts two saved results side by side: the record statuses, and the share of failed messages per
 // field the two have in common.
-export function AnonCompare({ a, b }: { a: number; b: number }) {
+export function AnonCompare({ a, b, backHref = "#/anon" }: { a: number; b: number; backHref?: string }) {
   const [pair, setPair] = useState<[AnonSaved, AnonSaved] | null>(null);
   const [error, setError] = useState("");
 
@@ -45,7 +45,9 @@ export function AnonCompare({ a, b }: { a: number; b: number }) {
       <div>
         <h1>Compare results</h1>
         <p className="sub">
-          <a className="btn quiet small" href="#/anon">Back to anonymization</a>
+          <a className="btn quiet small" href={backHref}>
+            {backHref === "#/anon-reports" ? "Back to anonymization reports" : "Back to anonymization"}
+          </a>
         </p>
       </div>
     </header>
