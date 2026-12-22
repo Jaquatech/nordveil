@@ -19,6 +19,15 @@ Format follows Keep a Changelog.
 - Fixed 4 Go standard library vulnerabilities reachable from Nordveil (including GO-2026-7049 in `net/http` and GO-2026-7038 in `encoding/json`) by building with Go 1.27.5; `govulncheck` and `npm audit` now report none.
 - JSON API responses now also send `X-Content-Type-Options: nosniff`.
 
+### Planned
+- **PostgreSQL 17 → 18:** major upgrade; needs a dump-and-restore migration of the metadata database. 17 stays supported until then.
+- **ClickHouse 26.3 LTS → 26.8 LTS:** move to the next long-term support release after a tested upgrade of the records volume.
+- **TypeScript 5.9 → 7.x:** major compiler upgrade for the UI; may need code changes.
+- **Sign-in rate limiting per IP address:** today attempts are limited per username (5 per minute) and slowed by bcrypt.
+- **Landing page lockfile:** add `package-lock.json` so its deploy tooling can be audited with `npm audit`.
+- **Local Go toolchain:** update the Windows development machine from Go 1.27.4 to 1.27.5 (Docker builds already use 1.27.5).
+- **Agent `/version` authentication:** the ingest agent's `GET /version` needs no login today; it is only reachable from the local host, but should require a token if exposed.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
