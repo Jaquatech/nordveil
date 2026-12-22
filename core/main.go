@@ -51,6 +51,7 @@ func main() {
 
 	server := &Server{db: db, ch: ch, auth: auth,
 		adminToken: web.MustEnv("ADMIN_TOKEN"), internalToken: web.MustEnv("INTERNAL_TOKEN"),
+		agentURL:     os.Getenv("AGENT_URL"),
 		cookieSecure: os.Getenv("COOKIE_SECURE") == "true", uiDir: uiDirFromEnv()}
 	log.Fatal(web.Serve(":8080", server.Routes()))
 }

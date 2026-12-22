@@ -13,6 +13,7 @@ import { ApisPage } from "./ApisPage";
 import { DashboardEditor } from "./DashboardEditor";
 import { DashboardsPage } from "./DashboardsPage";
 import { DashboardView } from "./DashboardView";
+import { DocsPage, type DocsTab } from "./DocsPage";
 import { DqCompare } from "./DqCompare";
 import { DqEditor } from "./DqEditor";
 import { DqPage } from "./DqPage";
@@ -57,6 +58,7 @@ type Route =
   | { page: "detail"; slug: string }
   | { page: "users" }
   | { page: "settings" }
+  | { page: "docs"; doc: string; tab: DocsTab }
   | { page: "anon" }
   | { page: "anon-new" }
   | { page: "anon-rules" }
@@ -130,6 +132,14 @@ export function parseRoute(hash: string): Route {
   }
   if (hash === "#/users") return { page: "users" };
   if (hash === "#/settings") return { page: "settings" };
+  const docMatch = /^#\/docs(?:\/([^?]+))?(?:\?(.*))?$/.exec(hash);
+  if (docMatch) {
+    const doc = docMatch[1] ? safeDecode(docMatch[1]).toLowerCase() : "readme";
+    const params = new URLSearchParams(docMatch[2] ?? "");
+    const rawTab = params.get("tab");
+    const tab: DocsTab = rawTab === "history" || rawTab === "system" ? rawTab : "docs";
+    return { page: "docs", doc, tab };
+  }
   const n = /^#\/anon(?:\/([^?]+))?(?:\?(.*))?$/.exec(hash);
   if (n) {
     const [, path, query] = n;
@@ -182,6 +192,7 @@ function modeOf(route: Route): "user" | "admin" {
     case "detail":
     case "users":
     case "settings":
+    case "docs":
     case "anon":
     case "anon-new":
     case "anon-rules":
@@ -208,6 +219,7 @@ function sectionOf(route: Route): Section {
   if (route.page === "profile" || route.page === "password") return "profile";
   if (route.page === "users") return "users";
   if (route.page === "settings") return "settings";
+  if (route.page === "docs") return "docs";
   if (route.page.startsWith("anon")) return "anon";
   if (route.page === "dq" || route.page.startsWith("dq-")) return "dq";
   return "apis";
@@ -255,6 +267,7 @@ function allowed(route: Route, role: Account["role"]): boolean {
     case "detail":
     case "users":
     case "settings":
+    case "docs":
     case "dq":
     case "dq-new":
     case "dq-template":
@@ -368,6 +381,7 @@ function App() {
           <UsersPage onAccountUpdated={(next) => setAuth({ status: "in", account: next })} />
         )}
         {shown.page === "settings" && <SettingsPage />}
+        {shown.page === "docs" && <DocsPage doc={shown.doc} tab={shown.tab} />}
         {shown.page === "anon" && <AnonPage />}
         {shown.page === "anon-new" && <AnonEditor key="new" templateId={null} />}
         {shown.page === "anon-rules" && <AnonRules />}

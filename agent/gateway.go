@@ -14,6 +14,7 @@ import (
 	"github.com/Jaquatech/nordveil/internal/release"
 	"github.com/Jaquatech/nordveil/internal/schema"
 	"github.com/Jaquatech/nordveil/internal/tags"
+	"github.com/Jaquatech/nordveil/internal/version"
 	"github.com/Jaquatech/nordveil/internal/web"
 )
 
@@ -66,6 +67,7 @@ func (g *Gateway) Routes() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		web.JSON(w, http.StatusOK, map[string]any{"status": "ok", "apis": g.count()})
 	})
+	mux.HandleFunc("GET /version", version.Handler("nordveil-agent"))
 	mux.HandleFunc("POST /v1/ingest/{slug}", g.ingest)
 	return mux
 }

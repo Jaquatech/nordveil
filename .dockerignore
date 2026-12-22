@@ -1,9 +1,16 @@
 *
 !go.mod
 !go.sum
+!bundled.go
+!README.md
+!CHANGELOG.md
+!docs
 !agent
 !core
 !internal
 !ui
 ui/node_modules
 ui/dist
+!.git/HEAD
+!.git/refs
+!.git/packed-refs

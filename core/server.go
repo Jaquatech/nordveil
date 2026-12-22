@@ -28,6 +28,7 @@ type Server struct {
 	ch                        *clickhouse.Client
 	auth                      AuthStore
 	adminToken, internalToken string
+	agentURL                  string
 	cookieSecure              bool
 	limiter                   loginLimiter
 	uiDir                     string // built UI served at /; see ui.go
@@ -102,6 +103,11 @@ func (s *Server) apiRoutes() []apiRoute {
 		// Configuration package: definitions only, no users, tokens or data.
 		{"GET /api/config/export", adminOnly, s.exportConfig},
 		{"POST /api/config/import", adminOnly, s.importConfig},
+		// Admin documentation, changelog and installation/system metadata (no secrets or records).
+		{"GET /api/docs", adminOnly, s.listDocs},
+		{"GET /api/docs/{name}", adminOnly, s.getDoc},
+		{"GET /api/changelog", adminOnly, s.getChangelog},
+		{"GET /api/system", adminOnly, s.getSystem},
 		{"GET /api/users", adminOnly, s.listUsers},
 		{"POST /api/users", adminOnly, s.createUser},
 		{"PUT /api/users/{id}", adminOnly, s.updateUser},

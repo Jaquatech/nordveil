@@ -43,6 +43,7 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?run scripts/dev-init.ps1}
       ADMIN_USER: ${ADMIN_USER:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      AGENT_URL: http://agent:8080
     ports: ["127.0.0.1:6100:8080"]
     depends_on:
       postgres: { condition: service_healthy }

@@ -140,6 +140,13 @@ export const api = {
   updateUser: (id: number, input: { name?: string; role?: Role; password?: string }) =>
     request<UserRow>("PUT", `/api/users/${id}`, input),
   deleteUser: (id: number) => request<void>("DELETE", `/api/users/${id}`),
+  // Admin documentation, changelog and system metadata (admin only).
+  async listDocs(): Promise<DocSummary[]> {
+    return (await request<{ docs: DocSummary[] }>("GET", "/api/docs")).docs;
+  },
+  getDoc: (name: string) => request<DocDetail>("GET", `/api/docs/${enc(name)}`),
+  getChangelog: () => request<{ markdown: string }>("GET", "/api/changelog"),
+  getSystem: () => request<SystemInfo>("GET", "/api/system"),
   async listApis(): Promise<Api[]> {
     return (await request<{ apis: Api[] }>("GET", "/api/apis")).apis;
   },
@@ -618,4 +625,91 @@ export interface ReportResult {
   decimals: number | null;
   ranAt: string;
   sample: { receivedAt: string; values: Record<string, string> }[];
+}
+
+// Admin docs, version history and system information.
+export interface DocSummary {
+  name: string;
+  title: string;
+}
+
+export interface DocDetail {
+  name: string;
+  title: string;
+  markdown: string;
+}
+
+export interface BuildInfo {
+  name: string;
+  version: string;
+  commit: string;
+  built: string;
+  goVersion: string;
+}
+
+export interface AgentStatus {
+  reachable: boolean;
+  name?: string;
+  version?: string;
+  commit?: string;
+  built?: string;
+  goVersion?: string;
+  releasedApis?: number;
+  error?: string;
+}
+
+export interface SystemCounts {
+  apis: number;
+  releasedApis: number;
+  reports: number;
+  dashboards: number;
+  users: number;
+  anonTemplates: number;
+  anonRuns: number;
+  dqTemplates: number;
+  dqRuns: number;
+}
+
+export interface SystemRuntime {
+  coreListen: string;
+  agentHost: string;
+  clickhouseHost: string;
+  cookieSecure: boolean;
+  hyshysCatalogue: string;
+  postgresVersion: string;
+  postgresBytes: number;
+  clickhouseVersion: string;
+  clickhouseBytes: number;
+  clickhouseRecords: number;
+  counts?: SystemCounts;
+}
+
+export interface LicenseCount {
+  license: string;
+  count: number;
+}
+
+export interface NpmPackage {
+  name: string;
+  version: string;
+  license: string;
+  scope: string;
+}
+
+export interface GoModule {
+  name: string;
+  version: string;
+  indirect: boolean;
+}
+
+export interface SystemInfo {
+  core: BuildInfo;
+  ui: BuildInfo;
+  agent: AgentStatus;
+  runtime: SystemRuntime;
+  packages: {
+    summary: LicenseCount[];
+    npm: NpmPackage[];
+    go: GoModule[];
+  };
 }

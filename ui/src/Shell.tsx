@@ -13,7 +13,8 @@ export type Section =
   | "anon"
   | "dq"
   | "users"
-  | "settings";
+  | "settings"
+  | "docs";
 
 // Shell is the signed-in frame: separate user (reporting) sidebar vs admin sidebar, plus topbar with profile menu.
 export function Shell({
@@ -37,6 +38,7 @@ export function Shell({
     { section: "dq", href: "#/dq", label: "Data quality" },
     { section: "users", href: "#/users", label: "Users", group: "Platform" },
     { section: "settings", href: "#/settings", label: "Settings" },
+    { section: "docs", href: "#/docs", label: "Docs" },
   ];
 
   return (
