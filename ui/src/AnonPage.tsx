@@ -114,7 +114,7 @@ export function AnonPage() {
                         <a href={`#/anon/templates/${t.id}`}>{t.name}</a>
                       </td>
                       <td>{t.api}</td>
-                      <td className="mono">{t.definition.fields.join(", ")}</td>
+                      <td className="mono wrap-cell">{t.definition.fields.join(", ")}</td>
                       <td>
                         <span className="actions">
                           <button

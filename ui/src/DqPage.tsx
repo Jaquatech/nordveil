@@ -114,7 +114,7 @@ export function DqPage() {
                         <a href={`#/dq/templates/${t.id}`}>{t.name}</a>
                       </td>
                       <td>{t.api}</td>
-                      <td className="mono">{Object.keys(t.definition.rules).join(", ")}</td>
+                      <td className="mono wrap-cell">{Object.keys(t.definition.rules).join(", ")}</td>
                       <td>
                         <span className="actions">
                           <button

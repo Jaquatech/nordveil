@@ -37,7 +37,7 @@ b,strong,th{color:var(--ink);font-weight:650}
 .shell-body{display:flex;flex-direction:column;min-width:0;min-height:100vh}
 .topbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.55rem clamp(1.2rem,3vw,3rem);background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .topbar-left{display:flex;align-items:center;gap:.6rem;min-width:0}
-.main{padding:1.6rem clamp(1.2rem,3vw,3rem) 4rem;display:grid;gap:1.3rem;align-content:start;max-width:1240px;width:100%}
+.main{padding:1.6rem clamp(1.2rem,3vw,3rem) 4rem;display:grid;gap:1.3rem;align-content:start;max-width:none;width:100%}
 
 /* Compact collapsible user-side reporting sidebar */
 .tree-nav{display:grid;gap:.5rem;align-content:start}
@@ -109,6 +109,7 @@ select.decimals-select{width:auto;min-width:4.5rem}
 table{border-collapse:collapse;width:100%;font-size:.92rem}
 th,td{text-align:left;padding:.6rem .75rem;border-bottom:1px solid var(--line);white-space:nowrap}
 th{background:var(--frost);font-size:.85rem}
+td.wrap-cell{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
 tbody tr:hover{background:#f9fbff}
 .badge{display:inline-block;border-radius:99px;padding:.1rem .65rem;font-size:.8rem;font-weight:650;background:var(--ice);color:var(--blue)}
 .badge.live{background:#ddf5ea;color:#12684a}
