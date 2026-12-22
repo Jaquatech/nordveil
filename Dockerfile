@@ -1,7 +1,7 @@
 # Builds one service: docker build --build-arg SERVICE=agent|core
 ARG SERVICE
 
-FROM golang:1.27-alpine AS build
+FROM golang:1.27.5-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum bundled.go README.md CHANGELOG.md ./
 RUN go mod download
@@ -42,12 +42,12 @@ RUN npm run build && mv dist /ui
 
 FROM ui-build AS core-assets
 
-FROM alpine:3.22 AS agent-assets
+FROM alpine:3.24 AS agent-assets
 RUN mkdir /ui
 
 FROM ${SERVICE}-assets AS assets
 
-FROM alpine:3.22
+FROM alpine:3.24
 COPY --from=build /out/app /app
 COPY --from=assets /ui /ui
 USER 65534:65534

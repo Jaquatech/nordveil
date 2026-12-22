@@ -333,15 +333,16 @@ table.messages .field-status{align-items:baseline}
 .nav-group{display:block;margin:1rem 0 .25rem;padding:0 .75rem;font-size:.75rem;opacity:.6}
 
 /* Admin Docs, Version history & System information */
-.docs-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:1.2rem;align-items:start}
+.docs-layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:1.2rem;align-items:start}
 .docs-nav{padding:.65rem}
 .docs-nav ul{list-style:none;display:grid;gap:2px}
-.docs-nav a{display:block;padding:.45rem .65rem;border-radius:8px;color:var(--slate);text-decoration:none;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.docs-nav a{display:block;padding:.45rem .65rem;border-radius:8px;color:var(--slate);text-decoration:none;font-size:.9rem;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
 .docs-nav a:hover{background:var(--frost);color:var(--ink)}
 .docs-nav a.on{background:var(--ice);color:var(--blue);font-weight:650}
 .docs-article{padding:1.6rem 1.8rem}
 .dash-tab{font:inherit;cursor:pointer}
-.md{display:grid;gap:.85rem;max-width:78ch;color:var(--slate);line-height:1.6}
+.md{display:grid;gap:.85rem;max-width:none;color:var(--slate);line-height:1.6}
+.docs-article .md{max-width:120ch}
 .md-h1{font-family:var(--serif);font-size:1.95rem;color:var(--ink);font-weight:500;margin-top:.2rem}
 .md-h2{font-family:var(--serif);font-size:1.4rem;color:var(--ink);font-weight:500;margin-top:1.1rem;padding-top:.8rem;border-top:1px solid var(--line)}
 .md-h3{font-size:1.05rem;color:var(--ink);font-weight:650;margin-top:.5rem}
@@ -352,7 +353,7 @@ table.messages .field-status{align-items:baseline}
 .md-hr{border:0;border-top:1px solid var(--line);margin:.5rem 0}
 .md-figure{display:grid;gap:.5rem;margin:.4rem 0}
 .md-figure img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
-.release-list{display:grid;gap:1.1rem;max-width:860px}
+.release-list{display:grid;gap:1.1rem;width:100%;max-width:960px;margin-inline:auto}
 .release-block{gap:.9rem}
 .release-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:.5rem;padding-bottom:.6rem;border-bottom:1px solid var(--line)}
 .release-head h2{font-size:1.7rem;display:flex;align-items:center;gap:.6rem}

@@ -10,6 +10,15 @@ Format follows Keep a Changelog.
 - `GET /version` on the ingest agent (`nordveil-agent`) and admin-only `GET /api/docs`, `GET /api/docs/{name}`, `GET /api/changelog`, and `GET /api/system` routes on core.
 - Full documentation guides for configuration export/import, HysHys rules and anonymization verification, sizing (1M–100M records), and real-world use cases with 5 before/after anonymization examples.
 
+### Changed
+- Docs page uses more width: wider document list (titles wrap instead of being cut), wider article text, and a centred Version history column.
+- Go build image pinned to `golang:1.27.5-alpine` and runtime image moved to `alpine:3.24`.
+- Updated Go modules (`golang.org/x/crypto` 0.62.0, `golang.org/x/text` 0.45.0, `jackc/puddle/v2` 2.2.4) and UI packages (React 19.3.1, Vite 8.4.5, `@vitejs/plugin-react` 6.4.0).
+
+### Security
+- Fixed 4 Go standard library vulnerabilities reachable from Nordveil (including GO-2026-7049 in `net/http` and GO-2026-7038 in `encoding/json`) by building with Go 1.27.5; `govulncheck` and `npm audit` now report none.
+- JSON API responses now also send `X-Content-Type-Options: nosniff`.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
